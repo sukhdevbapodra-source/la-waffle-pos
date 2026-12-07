@@ -98,24 +98,24 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Main Content Area -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 pb-24 lg:pb-4">
 
     <!-- ==================== TAB 1: NEW ORDER (POS) ==================== -->
     <section id="tab-pos" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- Left: Menu & Categories -->
       <div class="lg:col-span-8 flex flex-col gap-3">
-        <!-- Search & Quick Filter Bar -->
-        <div class="bg-white rounded-2xl p-3 shadow-sm border border-cocoa-200/80 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+        <!-- Search & Quick Filter Bar (Big, High-Contrast & Sticky) -->
+        <div class="bg-white rounded-2xl p-3 shadow-md border-2 border-cocoa-300 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between sticky top-[58px] z-20">
           <div class="relative flex-1">
-            <i data-lucide="search" class="w-4 h-4 text-cocoa-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input id="pos-search" type="text" placeholder="Search waffles, bowls, shakes, toppings..." class="w-full pl-9 pr-8 py-2 text-sm bg-cocoa-50 border border-cocoa-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400" />
-            <button type="button" id="pos-search-clear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-cocoa-400 hover:text-cocoa-700">
-              <i data-lucide="x" class="w-4 h-4"></i>
+            <i data-lucide="search" class="w-5 h-5 text-cocoa-700 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="pos-search" type="text" placeholder="🔍 Type any item (e.g. Oreo, Nutella, Strawberry, Shake)..." class="w-full pl-11 pr-10 py-3 text-base font-semibold bg-amber-50/50 border-2 border-cocoa-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-cocoa-900 placeholder:text-cocoa-400" />
+            <button type="button" id="pos-search-clear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-cocoa-500 hover:text-cocoa-900 p-1">
+              <i data-lucide="x" class="w-5 h-5"></i>
             </button>
           </div>
           <div class="flex items-center gap-2 text-xs">
             <label for="pos-date-select" class="text-cocoa-600 font-medium whitespace-nowrap">Log Date:</label>
-            <input id="pos-date-select" type="date" class="px-2.5 py-1.5 bg-cocoa-50 border border-cocoa-200 rounded-lg text-xs font-semibold text-cocoa-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <input id="pos-date-select" type="date" class="px-2.5 py-2 bg-cocoa-50 border border-cocoa-200 rounded-lg text-xs font-semibold text-cocoa-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
           </div>
         </div>
 
@@ -129,8 +129,9 @@
         <div id="pos-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
       </div>
 
-      <!-- Right: Current Order Cart -->
-      <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-cocoa-200/80 p-4 sticky top-20 flex flex-col gap-3">
+      <!-- Right: Current Order Cart (Drawer on mobile/tablet, Sticky Sidebar on Desktop) -->
+      <div id="pos-cart-drawer" class="hidden lg:flex lg:col-span-4 fixed inset-0 z-40 lg:static lg:z-auto bg-black/50 lg:bg-transparent items-end lg:items-start justify-center p-0 lg:p-0">
+        <div class="bg-white w-full lg:w-full max-h-[92vh] lg:max-h-none overflow-y-auto rounded-t-3xl lg:rounded-2xl shadow-2xl lg:shadow-sm border border-cocoa-200/80 p-4 lg:sticky lg:top-20 flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-cocoa-100 pb-2.5">
           <div>
             <h2 class="font-bold text-base text-cocoa-900 flex items-center gap-1.5">
@@ -139,7 +140,10 @@
             </h2>
             <p class="text-[11px] text-cocoa-500">Tap menu items to add</p>
           </div>
-          <button type="button" id="cart-clear-btn" class="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">Clear</button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="cart-clear-btn" class="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">Clear</button>
+            <button type="button" id="cart-drawer-close" class="lg:hidden p-1.5 rounded-lg bg-cocoa-100 text-cocoa-800 hover:bg-cocoa-200"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
         </div>
 
         <!-- 1. CUSTOMER NAME (HIGHLIGHTED & LARGE) -->
@@ -204,9 +208,22 @@
           </div>
         </div>
 
-        <button type="button" id="place-order-btn" class="w-full py-3 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+        <button type="button" id="place-order-btn" class="w-full py-3.5 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 font-extrabold text-sm shadow-sm transition flex items-center justify-center gap-2">
           <i data-lucide="check-circle-2" class="w-4 h-4"></i>
           <span>Place Order &amp; Send to Kitchen</span>
+        </button>
+        </div>
+      </div>
+
+      <!-- Mobile/Tablet Sticky Bottom Checkout Bar (Zero Scroll!) -->
+      <div id="mobile-checkout-bar" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-cocoa-900 text-white px-4 py-2.5 shadow-2xl border-t border-cocoa-700 flex items-center justify-between gap-3">
+        <div class="flex flex-col">
+          <span id="mobile-bar-count" class="text-xs text-cocoa-200 font-medium">0 items</span>
+          <span id="mobile-bar-total" class="text-lg font-extrabold text-amber-300 leading-tight">₹0</span>
+        </div>
+        <button type="button" id="mobile-open-cart-btn" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-cocoa-950 font-extrabold text-sm shadow-md flex items-center gap-1.5 transition">
+          <span>Name &amp; Pay</span>
+          <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
         </button>
       </div>
     </section>
@@ -665,61 +682,115 @@
       return 'Waffles';
     }
 
-    const APPS_SCRIPT_TEMPLATE = `function doGet(e) {
+    const SYNC_QUEUE_KEY = 'la_waffle_bistro_sync_queue';
+    let syncQueue = [];
+    let lastLocalMutationAt = 0;
+    let isPulling = false;
+    let isFlushing = false;
+
+    const APPS_SCRIPT_TEMPLATE = `function getTodayKey_() {
+  return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+}
+
+function getStateSheet_(ss) {
+  var sh = ss.getSheetByName('_POS_STATE_V2') || ss.insertSheet('_POS_STATE_V2');
+  sh.hideSheet();
+  return sh;
+}
+
+function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var storeSheet = ss.getSheetByName('_POS_STATE');
-  var raw = storeSheet ? storeSheet.getRange('A1').getValue() : '';
-  return ContentService.createTextOutput(raw || '{}').setMimeType(ContentService.MimeType.JSON);
+  var sh = getStateSheet_(ss);
+  var raw = sh.getRange('A1').getValue();
+  var stateObj = raw ? JSON.parse(raw) : { orders: [], expenses: [], menu: [], eodRegisters: {} };
+  var reqDate = (e && e.parameter && e.parameter.date) ? e.parameter.date : getTodayKey_();
+  // Return only requested date's orders so payload stays tiny even at 12,000 orders/month
+  var dayOrders = (stateObj.orders || []).filter(function(o) { return o.date === reqDate; });
+  var out = {
+    orders: dayOrders,
+    expenses: (stateObj.expenses || []).filter(function(ex) { return ex.date === reqDate; }),
+    menu: stateObj.menu || [],
+    eodRegisters: stateObj.eodRegisters || {},
+    serverTime: new Date().toISOString()
+  };
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function upsertOrderInRawSheet_(rawSheet, o) {
+  var lastRow = rawSheet.getLastRow();
+  var timeStr = new Date(o.createdAt).toLocaleTimeString('en-IN');
+  var newRows = (o.items || []).map(function(it, idx) {
+    return [
+      o.id, o.date, '', timeStr, '#' + String(o.tokenNum).padStart(3, '0'),
+      o.customer || 'Walk-in', o.orderType || 'Dine-In', it.name, it.variant,
+      it.productGroup || 'Waffles', it.category, it.qty, it.unitPrice,
+      it.unitPrice * it.qty, idx === 0 ? (o.discount || 0) : 0,
+      o.paymentMode, o.paid ? 'Paid' : 'Not Paid', o.status, o.notes || ''
+    ];
+  });
+  if (!newRows.length) return;
+
+  // Check if Order_ID already exists near the bottom (scan last 500 rows for speed)
+  var startScan = Math.max(2, lastRow - 500);
+  var matchedRows = [];
+  if (lastRow >= 2) {
+    var ids = rawSheet.getRange(startScan, 1, lastRow - startScan + 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i][0] === o.id) matchedRows.push(startScan + i);
+    }
+  }
+  if (matchedRows.length === newRows.length) {
+    for (var j = 0; j < matchedRows.length; j++) {
+      rawSheet.getRange(matchedRows[j], 1, 1, 19).setValues([newRows[j]]);
+    }
+  } else {
+    for (var k = 0; k < newRows.length; k++) {
+      rawSheet.appendRow(newRows[k]);
+    }
+  }
 }
 
 function doPost(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var payload = JSON.parse(e.postData.contents);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = getStateSheet_(ss);
+    var raw = sh.getRange('A1').getValue();
+    var stateObj = raw ? JSON.parse(raw) : { orders: [], expenses: [], menu: [], eodRegisters: {} };
+    var action = JSON.parse(e.postData.contents);
+    var rawSheet = ss.getSheetByName('MAIN_RAW_DATA');
+    var expSheet = ss.getSheetByName('Expenses');
 
-  // 1. Save full JSON state in hidden _POS_STATE sheet for instant multi-device sync
-  var storeSheet = ss.getSheetByName('_POS_STATE') || ss.insertSheet('_POS_STATE');
-  storeSheet.hideSheet();
-  storeSheet.getRange('A1').setValue(JSON.stringify(payload));
+    if (action.type === 'upsert_order' && action.order) {
+      var o = action.order;
+      var idx = (stateObj.orders || []).findIndex(function(x) { return x.id === o.id; });
+      if (idx >= 0) stateObj.orders[idx] = o;
+      else {
+        stateObj.orders = stateObj.orders || [];
+        stateObj.orders.unshift(o);
+      }
+      // Keep fast state trimmed to last 7 days (older days live permanently in MAIN_RAW_DATA)
+      var cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 7);
+      var cutoffStr = Utilities.formatDate(cutoff, 'Asia/Kolkata', 'yyyy-MM-dd');
+      stateObj.orders = stateObj.orders.filter(function(x) { return x.date >= cutoffStr; });
+      if (rawSheet) upsertOrderInRawSheet_(rawSheet, o);
+    } else if (action.type === 'add_expense' && action.expense) {
+      stateObj.expenses = stateObj.expenses || [];
+      stateObj.expenses.unshift(action.expense);
+      if (expSheet) expSheet.appendRow([action.expense.id, action.expense.date, '', action.expense.desc, action.expense.amount, action.expense.mode]);
+    } else if (action.type === 'save_menu' && Array.isArray(action.menu)) {
+      stateObj.menu = action.menu;
+    } else if (action.type === 'save_eod' && action.date) {
+      stateObj.eodRegisters = stateObj.eodRegisters || {};
+      stateObj.eodRegisters[action.date] = action.register;
+    }
 
-  // 2. Sync MAIN_RAW_DATA tab (feeds Monthly_Summary & Product_Analytics)
-  var rawSheet = ss.getSheetByName('MAIN_RAW_DATA');
-  if (rawSheet && Array.isArray(payload.orders)) {
-    var rows = [];
-    payload.orders.forEach(function(o) {
-      var timeStr = new Date(o.createdAt).toLocaleTimeString('en-IN');
-      (o.items || []).forEach(function(it, idx) {
-        rows.push([
-          o.id, o.date, '', timeStr, '#' + String(o.tokenNum).padStart(3, '0'),
-          o.customer || 'Walk-in', o.orderType || 'Dine-In', it.name, it.variant,
-          it.productGroup || 'Waffles', it.category, it.qty, it.unitPrice,
-          it.unitPrice * it.qty, idx === 0 ? (o.discount || 0) : 0,
-          o.paymentMode, o.paid ? 'Paid' : 'Not Paid', o.status, o.notes || ''
-        ]);
-      });
-    });
-    if (rawSheet.getLastRow() > 1) {
-      rawSheet.getRange(2, 1, rawSheet.getLastRow() - 1, 19).clearContent();
-    }
-    if (rows.length) {
-      rawSheet.getRange(2, 1, rows.length, 19).setValues(rows);
-    }
+    sh.getRange('A1').setValue(JSON.stringify(stateObj));
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
   }
-
-  // 3. Sync Expenses tab
-  var expSheet = ss.getSheetByName('Expenses');
-  if (expSheet && Array.isArray(payload.expenses)) {
-    var eRows = payload.expenses.map(function(ex) {
-      return [ex.id, ex.date, '', ex.desc, ex.amount, ex.mode];
-    });
-    if (expSheet.getLastRow() > 1) {
-      expSheet.getRange(2, 1, expSheet.getLastRow() - 1, 6).clearContent();
-    }
-    if (eRows.length) {
-      expSheet.getRange(2, 1, eRows.length, 6).setValues(eRows);
-    }
-  }
-
-  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
 }`;
 
     // ==================== STATE ====================
@@ -780,52 +851,74 @@ function doPost(e) {
       }
     }
 
-    async function pushToCloud() {
-      if (!cloudSyncUrl) return;
+    function saveQueue() {
+      try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {}
+    }
+
+    async function flushSyncQueue() {
+      if (!cloudSyncUrl || isFlushing || !syncQueue.length) return;
+      isFlushing = true;
       try {
-        const enrichedOrders = state.orders.map(o => ({
-          ...o,
-          items: (o.items || []).map(it => ({
-            ...it,
-            productGroup: it.productGroup || getProductGroup(it.category)
-          }))
-        }));
-        const payload = {
-          menu: state.menu,
-          orders: enrichedOrders,
-          expenses: state.expenses,
-          eodRegisters: state.eodRegisters,
-          updatedAt: new Date().toISOString()
-        };
-        const res = await fetch(cloudSyncUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) updateSyncBadge('Sheet Synced', true);
-        else updateSyncBadge('Sync Error', false);
+        while (syncQueue.length) {
+          const action = syncQueue[0];
+          const res = await fetch(cloudSyncUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(action)
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          syncQueue.shift();
+          saveQueue();
+        }
+        updateSyncBadge('Sheet Synced', true);
       } catch (e) {
-        updateSyncBadge('Offline / Local', false);
+        updateSyncBadge(`Queued (${syncQueue.length})`, false);
+      } finally {
+        isFlushing = false;
       }
     }
 
     async function pullFromCloud(silent = true) {
-      if (!cloudSyncUrl) return;
+      if (!cloudSyncUrl || isPulling || isFlushing || syncQueue.length) return;
+      // Never overwrite if user just tapped something in the last 10 seconds
+      if (silent && (Date.now() - lastLocalMutationAt < 10000)) return;
+      isPulling = true;
       try {
-        const res = await fetch(cloudSyncUrl);
+        const reqDate = state.tracker.date || todayStr();
+        const sep = cloudSyncUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${cloudSyncUrl}${sep}date=${encodeURIComponent(reqDate)}`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (data && typeof data === 'object' && Object.keys(data).length) {
+        // Double-check no local tap happened while fetch was in flight
+        if (silent && (Date.now() - lastLocalMutationAt < 10000)) return;
+
+        if (data && typeof data === 'object') {
           if (Array.isArray(data.menu) && data.menu.length) state.menu = data.menu;
-          if (Array.isArray(data.orders)) state.orders = data.orders;
-          if (Array.isArray(data.expenses)) state.expenses = data.expenses;
-          if (data.eodRegisters) state.eodRegisters = data.eodRegisters;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            menu: state.menu,
-            orders: state.orders,
-            expenses: state.expenses,
-            eodRegisters: state.eodRegisters
-          }));
+          if (Array.isArray(data.orders)) {
+            // Merge by Order_ID & updatedAt so newer local edits never snap back
+            const byId = new Map();
+            state.orders.forEach(o => byId.set(o.id, o));
+            data.orders.forEach(remote => {
+              const local = byId.get(remote.id);
+              if (!local || new Date(remote.updatedAt || remote.createdAt) >= new Date(local.updatedAt || local.createdAt)) {
+                byId.set(remote.id, remote);
+              }
+            });
+            state.orders = Array.from(byId.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+          }
+          if (Array.isArray(data.expenses) && data.expenses.length) {
+            const expIds = new Set(state.expenses.map(x => x.id));
+            data.expenses.forEach(ex => { if (!expIds.has(ex.id)) state.expenses.push(ex); });
+          }
+          if (data.eodRegisters) state.eodRegisters = { ...data.eodRegisters, ...state.eodRegisters };
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              menu: state.menu,
+              orders: state.orders,
+              expenses: state.expenses,
+              eodRegisters: state.eodRegisters
+            }));
+          } catch (e) {}
           updateActiveBadge();
           if (state.activeTab === 'tracker') renderTracker();
           if (state.activeTab === 'eod') renderEOD();
@@ -834,12 +927,15 @@ function doPost(e) {
         }
         updateSyncBadge('Sheet Synced', true);
       } catch (e) {
-        updateSyncBadge('Sync Error', false);
+        updateSyncBadge('Offline / Local', false);
         if (!silent) showToast('Could not reach Google Apps Script URL', 'error');
+      } finally {
+        isPulling = false;
       }
     }
 
-    function saveState() {
+    function saveState(syncAction = null) {
+      lastLocalMutationAt = Date.now();
       try {
         const toSave = {
           menu: state.menu,
@@ -849,20 +945,34 @@ function doPost(e) {
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       } catch (e) {
-        // Ignore storage quota or sandbox restriction
+        // Ignore
       }
-      if (cloudSyncUrl) pushToCloud();
+      if (cloudSyncUrl && syncAction) {
+        if (syncAction.type === 'upsert_order' && syncAction.order) {
+          syncAction.order.updatedAt = new Date().toISOString();
+          syncAction.order.items = (syncAction.order.items || []).map(it => ({
+            ...it,
+            productGroup: it.productGroup || getProductGroup(it.category)
+          }));
+        }
+        syncQueue.push(syncAction);
+        saveQueue();
+        flushSyncQueue();
+      }
     }
 
     function loadState() {
       try {
         cloudSyncUrl = localStorage.getItem(SYNC_URL_KEY) || '';
+        const qRaw = localStorage.getItem(SYNC_QUEUE_KEY);
+        if (qRaw) syncQueue = JSON.parse(qRaw) || [];
       } catch (e) {}
       if (cloudSyncUrl) {
-        updateSyncBadge('Cloud Synced', true);
+        updateSyncBadge('Sheet Synced', true);
+        flushSyncQueue();
         pullFromCloud(true);
         if (syncTimer) clearInterval(syncTimer);
-        syncTimer = setInterval(() => pullFromCloud(true), 8000);
+        syncTimer = setInterval(() => { flushSyncQueue(); pullFromCloud(true); }, 6000);
       }
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1162,6 +1272,12 @@ function doPost(e) {
       document.getElementById('cart-subtotal').textContent = fmtINR(subtotal);
       document.getElementById('cart-discount-display').textContent = '-' + fmtINR(discount);
       document.getElementById('cart-total').textContent = fmtINR(total);
+
+      const totalQty = state.pos.cart.reduce((s, c) => s + c.qty, 0);
+      const mobCnt = document.getElementById('mobile-bar-count');
+      const mobTot = document.getElementById('mobile-bar-total');
+      if (mobCnt) mobCnt.textContent = `${totalQty} item${totalQty === 1 ? '' : 's'} · ${state.pos.orderType}`;
+      if (mobTot) mobTot.textContent = fmtINR(total);
     }
 
     function openAddonModal(itemId) {
@@ -1241,7 +1357,9 @@ function doPost(e) {
       document.getElementById('cart-notes').value = '';
       document.getElementById('cart-discount').value = '0';
 
-      saveState();
+      const drawer = document.getElementById('pos-cart-drawer');
+      if (drawer) drawer.classList.add('hidden');
+      saveState({ type: 'upsert_order', order: newOrder });
       renderPOS();
       updateActiveBadge();
       showToast(`Order ${formatToken(tokenNum)} logged! (${fmtINR(total)})`, 'success');
@@ -1281,15 +1399,28 @@ function doPost(e) {
         </div>
       `).join('');
 
-      // Build Item-Wise Prep Summary (Exact total qty to prep + who ordered each)
-      const pendingByItem = {};
+      // Build Station-Wise & Item-Wise Prep Summary for Viral Bhai's 4-station kitchen
+      function getKitchenStation(category) {
+        if (category === 'Signature Bowls' || category === 'Choco Strawberry Specials') return '🍓 Strawberry & Cake Bowls';
+        if (category === 'Sizzling Brownie' || category === 'Shake' || category === 'Toppings' || category === 'Ice Cream') return '🍫 Brownies, Shakes & Add-ons';
+        return '🧇 Waffle Machine';
+      }
+
+      const stations = {
+        '🧇 Waffle Machine': {},
+        '🍓 Strawberry & Cake Bowls': {},
+        '🍫 Brownies, Shakes & Add-ons': {}
+      };
+      let totalPendingQty = 0;
+
       dayOrders.forEach(o => {
         if (!['New', 'Preparing'].includes(o.status)) return;
         o.items.forEach((it, idx) => {
           if (it.prepped) return;
+          const stName = getKitchenStation(it.category);
           const key = `${it.name} (${it.variant})`;
-          if (!pendingByItem[key]) pendingByItem[key] = [];
-          pendingByItem[key].push({
+          if (!stations[stName][key]) stations[stName][key] = [];
+          stations[stName][key].push({
             orderId: o.id,
             itemIdx: idx,
             tokenNum: o.tokenNum,
@@ -1297,52 +1428,66 @@ function doPost(e) {
             orderType: o.orderType,
             qty: it.qty
           });
+          totalPendingQty += it.qty;
         });
       });
 
       const lookupWrap = document.getElementById('tracker-item-lookup');
-      const lookupEntries = Object.entries(pendingByItem).sort((a, b) => {
-        const qa = a[1].reduce((s, e) => s + e.qty, 0);
-        const qb = b[1].reduce((s, e) => s + e.qty, 0);
-        return qb - qa;
-      });
-      if (!lookupEntries.length) {
+      if (totalPendingQty === 0) {
         lookupWrap.innerHTML = `
           <div class="flex items-center justify-between text-xs text-cocoa-500">
-            <span class="font-bold text-cocoa-800">Items To Prep (Kitchen Queue)</span>
+            <span class="font-bold text-cocoa-800">Items To Prep (Kitchen Stations)</span>
             <span>All active items are prepped!</span>
           </div>
         `;
       } else {
-        const totalPendingQty = lookupEntries.reduce((sum, [, arr]) => sum + arr.reduce((s, e) => s + e.qty, 0), 0);
+        const stationBlocks = Object.entries(stations).map(([stTitle, itemMap]) => {
+          const entries = Object.entries(itemMap).sort((a, b) => {
+            const qa = a[1].reduce((s, e) => s + e.qty, 0);
+            const qb = b[1].reduce((s, e) => s + e.qty, 0);
+            return qb - qa;
+          });
+          if (!entries.length) return '';
+          const stQty = entries.reduce((sum, [, arr]) => sum + arr.reduce((s, e) => s + e.qty, 0), 0);
+          return `
+            <div class="flex flex-col gap-1.5 border-t border-cocoa-100 pt-2 first:border-t-0 first:pt-0">
+              <div class="text-xs font-extrabold text-cocoa-900 flex items-center justify-between">
+                <span>${stTitle}</span>
+                <span class="text-[11px] bg-cocoa-100 text-cocoa-800 px-2 py-0.5 rounded-full">${stQty} to prep</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${entries.map(([itemLabel, list]) => {
+                  const totalQty = list.reduce((s, e) => s + e.qty, 0);
+                  return `
+                    <div class="bg-amber-50 border-2 border-amber-300 rounded-xl px-3 py-2 flex flex-col gap-1.5">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-lg bg-cocoa-900 text-amber-300 text-sm font-extrabold">${totalQty}×</span>
+                        <span class="text-sm font-extrabold text-cocoa-950">${escapeHtml(itemLabel)}</span>
+                      </div>
+                      <div class="flex flex-wrap gap-1">
+                        ${list.map(en => {
+                          const isParcel = en.orderType === 'Parcel' || en.orderType === 'Takeaway';
+                          return `
+                            <button type="button" data-prep-item="${en.orderId}::${en.itemIdx}" class="px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-600 hover:text-white border ${isParcel ? 'border-purple-400' : 'border-amber-300'} text-[11px] font-bold text-cocoa-900 transition" title="Mark prepared for ${escapeHtml(en.customer)}">
+                              ${formatToken(en.tokenNum)} ${escapeHtml(en.customer)} (${en.qty})${isParcel ? ' 📦' : ''} ✓
+                            </button>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
         lookupWrap.innerHTML = `
           <div class="flex items-center justify-between flex-wrap gap-2">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-900">Items To Prep Now (${totalPendingQty} total) · Tell Kitchen:</span>
-            <span class="text-[11px] text-cocoa-600">Tap a customer when Golu / Manjit / Mama says ready</span>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-900">Items To Prep Now (${totalPendingQty} total) · Call Out To Kitchen:</span>
+            <span class="text-[11px] text-cocoa-600">Tap a customer when ready</span>
           </div>
-          <div class="flex flex-wrap gap-2">
-            ${lookupEntries.map(([itemLabel, entries]) => {
-              const totalQty = entries.reduce((s, e) => s + e.qty, 0);
-              return `
-                <div class="bg-amber-50 border-2 border-amber-300 rounded-xl px-3 py-2 flex flex-col gap-1.5">
-                  <div class="flex items-center gap-1.5">
-                    <span class="px-2 py-0.5 rounded-lg bg-cocoa-900 text-amber-300 text-sm font-extrabold">${totalQty}×</span>
-                    <span class="text-sm font-extrabold text-cocoa-950">${escapeHtml(itemLabel)}</span>
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    ${entries.map(en => {
-                      const isParcel = en.orderType === 'Parcel' || en.orderType === 'Takeaway';
-                      return `
-                        <button type="button" data-prep-item="${en.orderId}::${en.itemIdx}" class="px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-600 hover:text-white border ${isParcel ? 'border-purple-400' : 'border-amber-300'} text-[11px] font-bold text-cocoa-900 transition" title="Mark prepared for ${escapeHtml(en.customer)}">
-                          ${formatToken(en.tokenNum)} ${escapeHtml(en.customer)} (${en.qty})${isParcel ? ' 📦' : ''} ✓
-                        </button>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
+          <div class="flex flex-col gap-2">${stationBlocks}</div>
         `;
       }
 
@@ -1650,7 +1795,7 @@ function doPost(e) {
         counts[inp.dataset.denom] = Math.max(0, Number(inp.value || 0));
       });
       state.eodRegisters[dateStr] = { openingFloat, counts, savedAt: new Date().toISOString() };
-      saveState();
+      saveState({ type: 'save_eod', date: dateStr, register: state.eodRegisters[dateStr] });
       updateCashReconciliation(dateStr);
       showToast(`EOD Cash Count saved for ${dateStr}`, 'success');
     }
@@ -2062,7 +2207,8 @@ function doPost(e) {
           } else if (o.items[idx].prepped && o.status === 'New') {
             o.status = 'Preparing';
           }
-          saveState();
+          o.updatedAt = new Date().toISOString();
+          saveState({ type: 'upsert_order', order: o });
           renderTracker();
         }
         return true;
@@ -2079,8 +2225,9 @@ function doPost(e) {
           const o = state.orders.find(x => x.id === giveBtn.dataset.giveId);
           if (o) {
             o.status = 'Served';
+            o.updatedAt = new Date().toISOString();
             o.items.forEach(it => { it.prepped = true; });
-            saveState();
+            saveState({ type: 'upsert_order', order: o });
             renderTracker();
             showToast(`${formatToken(o.tokenNum)} ${o.customer} — Order Given ✓`, 'success');
           }
@@ -2091,7 +2238,8 @@ function doPost(e) {
           const o = state.orders.find(x => x.id === adv.dataset.advanceId);
           if (o && NEXT_STATUS[o.status]) {
             o.status = NEXT_STATUS[o.status];
-            saveState();
+            o.updatedAt = new Date().toISOString();
+            saveState({ type: 'upsert_order', order: o });
             renderTracker();
             showToast(`Order ${formatToken(o.tokenNum)} → ${o.status}`, 'success');
           }
@@ -2103,7 +2251,8 @@ function doPost(e) {
           if (o) {
             o.paid = !o.paid;
             if (o.paid && o.paymentMode === 'Pending') o.paymentMode = 'UPI';
-            saveState();
+            o.updatedAt = new Date().toISOString();
+            saveState({ type: 'upsert_order', order: o });
             renderTracker();
           }
           return;
@@ -2118,7 +2267,7 @@ function doPost(e) {
           const id = canBtn.dataset.cancelId;
           openConfirm('Cancel Order?', 'Mark this order as Cancelled? It will be excluded from EOD sales.', () => {
             const o = state.orders.find(x => x.id === id);
-            if (o) { o.status = 'Cancelled'; saveState(); renderTracker(); showToast('Order cancelled', 'info'); }
+            if (o) { o.status = 'Cancelled'; o.updatedAt = new Date().toISOString(); saveState({ type: 'upsert_order', order: o }); renderTracker(); showToast('Order cancelled', 'info'); }
           });
         }
       });
@@ -2145,10 +2294,11 @@ function doPost(e) {
         const amount = Number(document.getElementById('exp-amount').value);
         const mode = document.getElementById('exp-mode').value;
         if (!desc || !amount) return;
-        state.expenses.unshift({ id: 'EXP-' + Date.now(), date: state.eod.date, desc, amount, mode });
+        const newExp = { id: 'EXP-' + Date.now(), date: state.eod.date, desc, amount, mode };
+        state.expenses.unshift(newExp);
         document.getElementById('exp-desc').value = '';
         document.getElementById('exp-amount').value = '';
-        saveState();
+        saveState({ type: 'add_expense', expense: newExp });
         renderEOD();
         showToast(`Expense logged: ${fmtINR(amount)}`, 'info');
       });
@@ -2301,6 +2451,16 @@ function doPost(e) {
         }
       });
 
+      document.getElementById('mobile-open-cart-btn').addEventListener('click', () => {
+        const drawer = document.getElementById('pos-cart-drawer');
+        drawer.classList.remove('hidden');
+        drawer.classList.add('flex');
+        setTimeout(() => document.getElementById('cart-customer').focus(), 100);
+      });
+      document.getElementById('cart-drawer-close').addEventListener('click', () => {
+        document.getElementById('pos-cart-drawer').classList.add('hidden');
+      });
+
       document.getElementById('sync-save-btn').addEventListener('click', () => {
         const val = document.getElementById('sync-url-input').value.trim();
         if (!val.startsWith('https://')) {
@@ -2310,8 +2470,8 @@ function doPost(e) {
         cloudSyncUrl = val;
         try { localStorage.setItem(SYNC_URL_KEY, val); } catch (e) {}
         if (syncTimer) clearInterval(syncTimer);
-        syncTimer = setInterval(() => pullFromCloud(true), 8000);
-        pushToCloud();
+        syncTimer = setInterval(() => { flushSyncQueue(); pullFromCloud(true); }, 6000);
+        pullFromCloud(false);
         closeSync();
         showToast('Google Sheet Sync connected!', 'success');
       });
