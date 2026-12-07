@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>La Waffle Bistro — Order &amp; EOD Manager</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            cocoa: {
+              50: '#fdf8f3',
+              100: '#f7ede2',
+              200: '#eed7c0',
+              300: '#e2b994',
+              400: '#d49464',
+              500: '#c67642',
+              600: '#a85a30',
+              700: '#864324',
+              800: '#5c2d18',
+              900: '#3b1c0e',
+              950: '#241007'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #fdf8f3; color: #241007; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #receipt-print-area, #receipt-print-area * { visibility: visible; }
+      #receipt-print-area { position: fixed; left: 0; top: 0; width: 100%; background: white; padding: 16px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-cocoa-900 text-cocoa-50 shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-400 text-cocoa-950 flex items-center justify-center font-extrabold text-lg shadow-inner">
+          W
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">LA WAFFLE BISTRO</h1>
+            <span class="hidden md:inline-block text-[11px] bg-cocoa-800 text-amber-300 px-2 py-0.5 rounded-full font-medium">HL College Rd, Ahmedabad</span>
+          </div>
+          <p class="text-[11px] text-cocoa-300 mt-0.5" id="header-clock">Order &amp; Daily Register</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5" aria-label="Main navigation">
+        <button type="button" data-tab="pos" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition bg-amber-400 text-cocoa-950">
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          <span>New Order</span>
+        </button>
+        <button type="button" data-tab="tracker" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-cocoa-200 hover:bg-cocoa-800">
+          <i data-lucide="chef-hat" class="w-4 h-4"></i>
+          <span>Order Status</span>
+          <span id="badge-active-orders" class="bg-amber-500 text-cocoa-950 text-[11px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+        <button type="button" data-tab="eod" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-cocoa-200 hover:bg-cocoa-800">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span>EOD Calculator</span>
+        </button>
+        <button type="button" data-tab="history" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-cocoa-200 hover:bg-cocoa-800">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Day-to-Day</span>
+        </button>
+        <button type="button" data-tab="menu" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-cocoa-200 hover:bg-cocoa-800">
+          <i data-lucide="utensils" class="w-4 h-4"></i>
+          <span>Menu</span>
+        </button>
+        <button type="button" id="open-sync-btn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-cocoa-800 hover:bg-cocoa-700 text-amber-300 border border-cocoa-700" title="Sync across PC, Phone & Tablet">
+          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          <span id="sync-status-label">Local Only</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4">
+
+    <!-- ==================== TAB 1: NEW ORDER (POS) ==================== -->
+    <section id="tab-pos" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Menu & Categories -->
+      <div class="lg:col-span-8 flex flex-col gap-3">
+        <!-- Search & Quick Filter Bar -->
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-cocoa-200/80 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-cocoa-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="pos-search" type="text" placeholder="Search waffles, bowls, shakes, toppings..." class="w-full pl-9 pr-8 py-2 text-sm bg-cocoa-50 border border-cocoa-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <button type="button" id="pos-search-clear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-cocoa-400 hover:text-cocoa-700">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="pos-date-select" class="text-cocoa-600 font-medium whitespace-nowrap">Log Date:</label>
+            <input id="pos-date-select" type="date" class="px-2.5 py-1.5 bg-cocoa-50 border border-cocoa-200 rounded-lg text-xs font-semibold text-cocoa-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <!-- Top / Frequently Ordered Quick Strip -->
+        <div id="pos-top-ordered" class="bg-amber-50/90 border border-amber-200 rounded-2xl p-2.5 flex flex-col gap-1.5"></div>
+
+        <!-- Category Pills -->
+        <div id="pos-categories" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Menu Items Grid -->
+        <div id="pos-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Right: Current Order Cart -->
+      <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-cocoa-200/80 p-4 sticky top-20 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-cocoa-100 pb-2.5">
+          <div>
+            <h2 class="font-bold text-base text-cocoa-900 flex items-center gap-1.5">
+              <span>Current Order</span>
+              <span id="cart-next-token" class="text-xs bg-cocoa-100 text-cocoa-800 px-2 py-0.5 rounded-md font-bold">#001</span>
+            </h2>
+            <p class="text-[11px] text-cocoa-500">Tap menu items to add</p>
+          </div>
+          <button type="button" id="cart-clear-btn" class="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">Clear</button>
+        </div>
+
+        <!-- 1. CUSTOMER NAME (HIGHLIGHTED & LARGE) -->
+        <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-2.5 flex flex-col gap-1">
+          <label for="cart-customer" class="text-[11px] font-extrabold uppercase tracking-wider text-cocoa-900">1. Customer Name (to call out)</label>
+          <input id="cart-customer" type="text" placeholder="Enter Customer Name..." class="w-full px-3 py-2 text-base font-extrabold text-cocoa-950 bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cocoa-900" />
+        </div>
+
+        <!-- 2. ITEMS IN ORDER (HIGHLIGHTED & LARGE) -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-cocoa-800">2. Order Items</span>
+            <span class="text-[11px] text-cocoa-500">Tap + / - to adjust</span>
+          </div>
+          <div id="cart-items" class="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
+            <div class="text-center py-8 text-cocoa-400 text-xs">No items added yet</div>
+          </div>
+        </div>
+
+        <!-- 3. DINE-IN vs PARCEL TAKEAWAY (HIGHLIGHTED) -->
+        <div class="grid grid-cols-2 gap-2" id="order-type-group">
+          <button type="button" data-type="Dine-In" class="order-type-btn py-2 rounded-xl text-xs font-extrabold border-2 transition bg-cocoa-900 text-white border-cocoa-900">🍽️ Dine-In</button>
+          <button type="button" data-type="Parcel" class="order-type-btn py-2 rounded-xl text-xs font-extrabold border-2 transition bg-purple-50 text-purple-800 border-purple-300 hover:bg-purple-100">📦 PARCEL / Takeaway</button>
+        </div>
+
+        <!-- 4. PAYMENT RECEIVED OR NOT (CASH / UPI / NOT PAID — NO CARD) -->
+        <div class="bg-cocoa-50 border-2 border-cocoa-300 rounded-xl p-2.5 flex flex-col gap-1.5">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-cocoa-900">3. Payment Received?</p>
+          <div class="grid grid-cols-3 gap-1.5" id="payment-mode-group">
+            <button type="button" data-pay="Cash" class="pay-mode-btn py-2.5 rounded-xl text-xs font-extrabold border-2 transition bg-emerald-600 text-white border-emerald-700 shadow-xs">✓ Cash</button>
+            <button type="button" data-pay="UPI" class="pay-mode-btn py-2.5 rounded-xl text-xs font-extrabold border-2 transition bg-white text-cocoa-800 border-cocoa-200 hover:bg-cocoa-100">✓ UPI</button>
+            <button type="button" data-pay="Pending" class="pay-mode-btn py-2.5 rounded-xl text-xs font-extrabold border-2 transition bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100">⏳ NOT PAID</button>
+          </div>
+        </div>
+
+        <!-- Secondary Details (Phone, Notes, Discount) -->
+        <details class="border-t border-cocoa-100 pt-2 text-xs">
+          <summary class="cursor-pointer font-semibold text-cocoa-500 hover:text-cocoa-800 select-none">More options (Phone, Notes, Discount)</summary>
+          <div class="mt-2 flex flex-col gap-2">
+            <input id="cart-phone" type="text" placeholder="Phone (optional)" class="w-full px-2.5 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+            <input id="cart-notes" type="text" placeholder="Kitchen notes (e.g. extra crispy)" class="w-full px-2.5 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-cocoa-600 font-medium">Discount (₹):</span>
+              <input id="cart-discount" type="number" min="0" value="0" class="w-24 px-2 py-1 text-right text-xs font-semibold bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+            </div>
+          </div>
+        </details>
+
+        <!-- Totals & Submit -->
+        <div class="bg-cocoa-50 rounded-xl p-3 border border-cocoa-200/70 flex flex-col gap-1">
+          <div class="flex justify-between text-xs text-cocoa-600">
+            <span>Subtotal</span>
+            <span id="cart-subtotal">₹0</span>
+          </div>
+          <div class="flex justify-between text-xs text-cocoa-600">
+            <span>Discount</span>
+            <span id="cart-discount-display">-₹0</span>
+          </div>
+          <div class="flex justify-between text-base font-extrabold text-cocoa-950 border-t border-cocoa-200 pt-1.5 mt-1">
+            <span>Total</span>
+            <span id="cart-total">₹0</span>
+          </div>
+        </div>
+
+        <button type="button" id="place-order-btn" class="w-full py-3 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Place Order &amp; Send to Kitchen</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ORDER STATUS TRACKER ==================== -->
+    <section id="tab-tracker" class="tab-panel hidden flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-cocoa-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="font-bold text-base text-cocoa-900">Live Order Tracker</h2>
+          <input id="tracker-date" type="date" class="px-2.5 py-1 bg-cocoa-50 border border-cocoa-200 rounded-lg text-xs font-semibold text-cocoa-900" />
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap" id="tracker-filter-group">
+          <button type="button" data-status="All" class="tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-cocoa-900 text-white">All</button>
+          <button type="button" data-status="New" class="tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-cocoa-100 text-cocoa-800">New</button>
+          <button type="button" data-status="Preparing" class="tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-cocoa-100 text-cocoa-800">Preparing</button>
+          <button type="button" data-status="Ready" class="tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-cocoa-100 text-cocoa-800">Ready</button>
+          <button type="button" data-status="Served" class="tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-cocoa-100 text-cocoa-800">Served</button>
+          <button type="button" data-status="Cancelled" class="tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-cocoa-100 text-cocoa-800">Cancelled</button>
+        </div>
+      </div>
+
+      <!-- Status Summary Strip -->
+      <div id="tracker-stats" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+
+      <!-- Behind-the-Counter Item Lookup (Golu / Manjit / Mama -> Viral Bhai) -->
+      <div id="tracker-item-lookup" class="bg-white rounded-2xl p-3.5 shadow-sm border border-amber-300/80 flex flex-col gap-2"></div>
+
+      <!-- Orders Grid -->
+      <div id="tracker-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: EOD CALCULATOR ==================== -->
+    <section id="tab-eod" class="tab-panel hidden flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="font-bold text-lg text-cocoa-900">End of Day (EOD) Calculator</h2>
+          <input id="eod-date" type="date" class="px-2.5 py-1.5 bg-cocoa-50 border border-cocoa-200 rounded-lg text-xs font-semibold text-cocoa-900" />
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="eod-copy-whatsapp" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            <span>Copy WhatsApp Summary</span>
+          </button>
+          <button type="button" id="eod-export-csv" class="px-3 py-1.5 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export Day CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- EOD KPI Cards -->
+      <div id="eod-kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Cash Drawer Denomination Counter -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80 flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-cocoa-100 pb-2">
+            <h3 class="font-bold text-sm text-cocoa-900 flex items-center gap-1.5">
+              <i data-lucide="banknote" class="w-4 h-4 text-emerald-600"></i>
+              <span>Cash Drawer &amp; Denomination Counter</span>
+            </h3>
+            <button type="button" id="eod-save-register" class="text-xs bg-amber-400 hover:bg-amber-500 text-cocoa-950 font-bold px-3 py-1 rounded-lg transition">Save EOD Count</button>
+          </div>
+
+          <div class="flex items-center justify-between bg-cocoa-50 px-3 py-2 rounded-xl border border-cocoa-200/70">
+            <label for="eod-opening-float" class="text-xs font-semibold text-cocoa-700">Opening Cash Float (Galla Start ₹)</label>
+            <input id="eod-opening-float" type="number" min="0" value="1000" class="w-28 px-2.5 py-1 text-right text-sm font-bold bg-white border border-cocoa-200 rounded-lg" />
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="eod-denominations"></div>
+
+          <div id="eod-cash-reconciliation" class="bg-cocoa-900 text-cocoa-50 rounded-xl p-3.5 flex flex-col gap-1.5 text-xs"></div>
+        </div>
+
+        <!-- Right: Daily Petty Cash / Expenses & Top Items -->
+        <div class="lg:col-span-6 flex flex-col gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80 flex flex-col gap-3">
+            <h3 class="font-bold text-sm text-cocoa-900 flex items-center gap-1.5">
+              <i data-lucide="receipt" class="w-4 h-4 text-rose-600"></i>
+              <span>Daily Shop Expenses (Paid from Cash / UPI)</span>
+            </h3>
+            <form id="expense-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="exp-desc" type="text" required placeholder="Item (e.g. Milk, Strawberries, Gas)" class="sm:col-span-5 px-2.5 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+              <input id="exp-amount" type="number" min="1" required placeholder="₹ Amount" class="sm:col-span-3 px-2.5 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+              <select id="exp-mode" class="sm:col-span-2 px-2 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+              </select>
+              <button type="submit" class="sm:col-span-2 bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-bold rounded-lg py-1.5 transition">Add</button>
+            </form>
+            <div id="eod-expenses-list" class="flex flex-col gap-1.5 max-h-44 overflow-y-auto"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80 flex flex-col gap-2">
+            <h3 class="font-bold text-sm text-cocoa-900">Top Selling Items</h3>
+            <div class="relative h-56">
+              <canvas id="eod-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: DAY-TO-DAY TRACKER ==================== -->
+    <section id="tab-history" class="tab-panel hidden flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-lg text-cocoa-900">Day-to-Day Business Tracker</h2>
+          <p class="text-xs text-cocoa-500">Track daily revenue, orders, expenses, and net profit over time</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="demo-data-btn" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-cocoa-900 text-xs font-semibold transition">Load Sample History</button>
+          <button type="button" id="backup-export-btn" class="px-3 py-1.5 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Backup JSON</span>
+          </button>
+          <label class="px-3 py-1.5 rounded-xl bg-cocoa-100 hover:bg-cocoa-200 text-cocoa-900 text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Restore JSON</span>
+            <input id="backup-import-input" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Multi-day Summary KPIs -->
+      <div id="history-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+      <!-- Daily Trend Chart -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80">
+        <h3 class="font-bold text-sm text-cocoa-900 mb-2">Daily Sales vs Expenses Trend</h3>
+        <div class="relative h-64">
+          <canvas id="history-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Daily Ledger Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-cocoa-200/80 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-cocoa-100 text-cocoa-800 font-bold uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Orders</th>
+                <th class="px-4 py-3">Gross Sales</th>
+                <th class="px-4 py-3">Cash</th>
+                <th class="px-4 py-3">UPI</th>
+                <th class="px-4 py-3">Expenses</th>
+                <th class="px-4 py-3">Net Profit</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-cocoa-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: MENU MANAGER ==================== -->
+    <section id="tab-menu" class="tab-panel hidden flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-cocoa-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-lg text-cocoa-900">Menu &amp; Price Maintenance</h2>
+          <p class="text-xs text-cocoa-500">Add new items, update prices, or mark items out of stock</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="menu-reset-btn" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">Reset Default Menu</button>
+          <button type="button" id="menu-add-open-btn" class="px-3 py-1.5 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Add Menu Item</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-cocoa-200/80 flex flex-wrap gap-2 items-center">
+        <input id="menu-mgr-search" type="text" placeholder="Filter menu items..." class="flex-1 min-w-[200px] px-3 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+        <select id="menu-mgr-cat" class="px-3 py-1.5 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg font-medium"></select>
+      </div>
+
+      <div id="menu-mgr-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Add-on / Modifier Modal -->
+  <div id="addon-modal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-cocoa-100 pb-2">
+        <div>
+          <h3 id="addon-modal-title" class="font-bold text-base text-cocoa-900">Customize Item</h3>
+          <p id="addon-modal-sub" class="text-xs text-cocoa-500">Add extra toppings or ice cream scoop</p>
+        </div>
+        <button type="button" id="addon-modal-close" class="p-1 rounded-lg hover:bg-cocoa-100 text-cocoa-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div>
+        <p class="text-xs font-bold text-cocoa-800 mb-1.5">Toppings</p>
+        <div id="addon-toppings-list" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+      <div>
+        <p class="text-xs font-bold text-cocoa-800 mb-1.5">Ice Cream Scoops (₹30)</p>
+        <div id="addon-icecream-list" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-cocoa-100">
+        <button type="button" id="addon-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cocoa-100 text-cocoa-800 hover:bg-cocoa-200">Cancel</button>
+        <button type="button" id="addon-confirm-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cocoa-900 text-amber-300 hover:bg-cocoa-800">Add to Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt / KOT Modal -->
+  <div id="receipt-modal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
+      <div id="receipt-print-area" class="font-mono text-xs text-cocoa-950 flex flex-col gap-2"></div>
+      <div class="flex gap-2 pt-2 border-t border-cocoa-100">
+        <button type="button" id="receipt-print-btn" class="flex-1 py-2 rounded-xl bg-cocoa-900 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span>Print Bill</span>
+        </button>
+        <button type="button" id="receipt-close-btn" class="px-4 py-2 rounded-xl bg-cocoa-100 text-cocoa-800 text-xs font-semibold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Menu Item Modal -->
+  <div id="menu-modal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-cocoa-100 pb-2">
+        <h3 id="menu-modal-title" class="font-bold text-base text-cocoa-900">Add Menu Item</h3>
+        <button type="button" id="menu-modal-close" class="p-1 rounded-lg hover:bg-cocoa-100 text-cocoa-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="menu-item-form" class="flex flex-col gap-3">
+        <input type="hidden" id="menu-edit-id" />
+        <div>
+          <label class="text-xs font-semibold text-cocoa-700">Item Name</label>
+          <input id="menu-edit-name" type="text" required class="w-full mt-1 px-3 py-2 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-cocoa-700">Category</label>
+          <input id="menu-edit-cat" type="text" required list="cat-suggestions" class="w-full mt-1 px-3 py-2 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+          <datalist id="cat-suggestions"></datalist>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-cocoa-700">Single / Regular Price (₹)</label>
+            <input id="menu-edit-single" type="number" min="1" required class="w-full mt-1 px-3 py-2 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-cocoa-700">Double Price (₹, optional)</label>
+            <input id="menu-edit-double" type="number" min="0" placeholder="Leave blank if N/A" class="w-full mt-1 px-3 py-2 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="menu-modal-cancel" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cocoa-100 text-cocoa-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-cocoa-900 text-amber-300">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Sheets Sync Modal (PC + Android + Tablet) -->
+  <div id="sync-modal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-cocoa-100 pb-2">
+        <h3 class="font-bold text-base text-cocoa-900 flex items-center gap-1.5">
+          <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+          <span>Google Sheets Live Sync (PC + Phone + Tablet)</span>
+        </h3>
+        <button type="button" id="sync-modal-close" class="p-1 rounded-lg hover:bg-cocoa-100 text-cocoa-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 flex flex-col gap-1.5">
+        <div class="font-bold">1-Time Setup inside your Google Sheet:</div>
+        <ol class="list-decimal pl-4 space-y-1 text-[11px]">
+          <li>Open your <strong>LA WAFFLE BISTRO — POS &amp; Monthly Sales Tracker</strong> Google Sheet.</li>
+          <li>Click <strong>Extensions → Apps Script</strong>, delete any sample code, and paste the script below.</li>
+          <li>Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>), copy the Web App URL, and paste it below on PC, Android, and Tablet.</li>
+        </ol>
+        <button type="button" id="copy-apps-script-btn" class="mt-1 self-start px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">Copy Apps Script Code</button>
+      </div>
+      <div>
+        <label for="sync-url-input" class="text-xs font-bold text-cocoa-800">Google Apps Script Web App URL</label>
+        <input id="sync-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full mt-1 px-3 py-2 text-xs bg-cocoa-50 border border-cocoa-200 rounded-lg" />
+      </div>
+      <div id="sync-modal-msg" class="text-[11px] text-cocoa-500"></div>
+      <div class="flex justify-between gap-2 pt-2 border-t border-cocoa-100">
+        <button type="button" id="sync-disconnect-btn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Use Local Only</button>
+        <div class="flex gap-2">
+          <button type="button" id="sync-pull-btn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-cocoa-100 text-cocoa-800 hover:bg-cocoa-200">Sync Now</button>
+          <button type="button" id="sync-save-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cocoa-900 text-amber-300 hover:bg-cocoa-800">Save &amp; Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (replaces browser confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl flex flex-col gap-3">
+      <h3 id="confirm-title" class="font-bold text-base text-cocoa-900">Confirm Action</h3>
+      <p id="confirm-msg" class="text-xs text-cocoa-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="confirm-no" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cocoa-100 text-cocoa-800">Cancel</button>
+        <button type="button" id="confirm-yes" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== DEFAULT MENU DATA (FROM 3 MENU IMAGES) ====================
+    const DEFAULT_MENU = [
+      // Signature Bowls (IMG-20261207-WA0046)
+      { id: 'sb1', name: 'Choco Lava Loaded Bowl', category: 'Signature Bowls', single: 199, double: null, available: true },
+      { id: 'sb2', name: 'Oreo Overload Bowl', category: 'Signature Bowls', single: 199, double: null, available: true },
+      { id: 'sb3', name: 'Kitkat Crunch Bowl', category: 'Signature Bowls', single: 199, double: null, available: true },
+      { id: 'sb4', name: 'Nutella Dream Bowl', category: 'Signature Bowls', single: 249, double: null, available: true },
+      { id: 'sb5', name: 'Biscoff Crunch Bowl', category: 'Signature Bowls', single: 279, double: null, available: true },
+      { id: 'sb6', name: 'Pistachio Royal Bowl', category: 'Signature Bowls', single: 349, double: null, available: true },
+      { id: 'sb7', name: 'Red Velvet Cheesecake Bowl', category: 'Signature Bowls', single: 249, double: null, available: true },
+
+      // Choco Strawberry Specials (IMG-20261207-WA0048)
+      { id: 'cs1', name: 'Choco Strawberry', category: 'Choco Strawberry Specials', single: 220, double: null, available: true },
+      { id: 'cs2', name: 'Dark Chocolate Strawberry', category: 'Choco Strawberry Specials', single: 230, double: null, available: true },
+      { id: 'cs3', name: 'White Chocolate Strawberry', category: 'Choco Strawberry Specials', single: 220, double: null, available: true },
+      { id: 'cs4', name: 'Triple Chocolate Strawberry', category: 'Choco Strawberry Specials', single: 240, double: null, available: true },
+      { id: 'cs5', name: 'Nutella Strawberry', category: 'Choco Strawberry Specials', single: 350, double: null, available: true },
+      { id: 'cs6', name: 'Strawberry Messy Delight', category: 'Choco Strawberry Specials', single: 370, double: null, available: true },
+
+      // Classic Waffles (IMG-20261207-WA0047)
+      { id: 'cw1', name: 'Honey', category: 'Classic Waffles', single: 50, double: 100, available: true },
+      { id: 'cw2', name: 'Peanut-Butter', category: 'Classic Waffles', single: 70, double: 140, available: true },
+
+      // The Fruiti Game Up
+      { id: 'fg1', name: 'Mix Berry Jam', category: 'The Fruiti Game Up', single: 70, double: 140, available: true },
+      { id: 'fg2', name: 'Strawberry', category: 'The Fruiti Game Up', single: 50, double: 100, available: true },
+      { id: 'fg3', name: 'Blueberry', category: 'The Fruiti Game Up', single: 50, double: 100, available: true },
+
+      // Chocolate Cravings
+      { id: 'cc1', name: 'Choco Blast', category: 'Chocolate Cravings', single: 50, double: 100, available: true },
+      { id: 'cc2', name: 'Dark Desire', category: 'Chocolate Cravings', single: 50, double: 100, available: true },
+      { id: 'cc3', name: 'Black & White', category: 'Chocolate Cravings', single: 50, double: 100, available: true },
+      { id: 'cc4', name: 'Milk & Dark', category: 'Chocolate Cravings', single: 50, double: 100, available: true },
+      { id: 'cc5', name: 'White Chocolate', category: 'Chocolate Cravings', single: 50, double: 100, available: true },
+
+      // Red Velvet Special
+      { id: 'rv1', name: 'Red Velvet', category: 'Red Velvet Special', single: 90, double: 180, available: true },
+      { id: 'rv2', name: 'Red Velvet Oreo', category: 'Red Velvet Special', single: 100, double: 200, available: true },
+
+      // Our Best Picks
+      { id: 'bp1', name: 'Kitkat', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp2', name: 'Choco Devil', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp3', name: 'Mr. Oreo', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp4', name: 'Triple - Chocolate', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp5', name: 'Butter Scotch', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp6', name: 'Coffee', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp7', name: 'Kiki And Oreo', category: 'Our Best Picks', single: 80, double: 160, available: true },
+      { id: 'bp8', name: 'Bounty', category: 'Our Best Picks', single: 80, double: 160, available: true },
+
+      // Brownie Waffi
+      { id: 'bw1', name: 'Brownie Waffi', category: 'Brownie Waffi', single: 120, double: 220, available: true },
+
+      // Nutella
+      { id: 'nu1', name: 'Naked Nutella', category: 'Nutella', single: 90, double: 180, available: true },
+      { id: 'nu2', name: 'Nutella - Kitkat', category: 'Nutella', single: 100, double: 200, available: true },
+      { id: 'nu3', name: 'Nutella - Oreo', category: 'Nutella', single: 100, double: 200, available: true },
+      { id: 'nu4', name: 'Nutella White', category: 'Nutella', single: 100, double: 200, available: true },
+      { id: 'nu5', name: 'Chocolate (Nutella)', category: 'Nutella', single: 100, double: 200, available: true },
+      { id: 'nu6', name: 'Nutella Almond', category: 'Nutella', single: 120, double: 220, available: true },
+      { id: 'nu7', name: 'Choco Bomb', category: 'Nutella', single: 120, double: 220, available: true },
+      { id: 'nu8', name: 'Ferrero Rocher', category: 'Nutella', single: 120, double: 220, available: true },
+
+      // Biscoff
+      { id: 'bi1', name: 'Lotus Biscoff', category: 'Biscoff', single: 90, double: 180, available: true },
+      { id: 'bi2', name: 'Choco Biscoff', category: 'Biscoff', single: 90, double: 180, available: true },
+      { id: 'bi3', name: 'Nutella Biscoff', category: 'Biscoff', single: 120, double: 220, available: true },
+      { id: 'bi4', name: 'Only - Biscoff', category: 'Biscoff', single: 120, double: 220, available: true },
+
+      // Stick Waffle
+      { id: 'sw1', name: 'Dark Fantasy Stick', category: 'Stick Waffle', single: 120, double: null, available: true },
+      { id: 'sw2', name: 'Kitkat Stick', category: 'Stick Waffle', single: 150, double: null, available: true },
+      { id: 'sw3', name: 'Mr. Oreo Stick', category: 'Stick Waffle', single: 120, double: null, available: true },
+      { id: 'sw4', name: 'Triple Chocolate Stick', category: 'Stick Waffle', single: 130, double: null, available: true },
+      { id: 'sw5', name: 'Nutella Waffle Stick', category: 'Stick Waffle', single: 180, double: null, available: true },
+      { id: 'sw6', name: 'Black & White Stick', category: 'Stick Waffle', single: 130, double: null, available: true },
+      { id: 'sw7', name: 'Biscoff Stick', category: 'Stick Waffle', single: 150, double: null, available: true },
+      { id: 'sw8', name: 'Red Velvet Stick', category: 'Stick Waffle', single: 150, double: null, available: true },
+      { id: 'sw9', name: 'Choco Devil Stick', category: 'Stick Waffle', single: 130, double: null, available: true },
+      { id: 'sw10', name: 'Milk Chocolate Stick', category: 'Stick Waffle', single: 120, double: null, available: true },
+      { id: 'sw11', name: 'Milk & Dark Stick', category: 'Stick Waffle', single: 130, double: null, available: true },
+
+      // Sizzling Brownie
+      { id: 'sz1', name: 'Classic Brownie', category: 'Sizzling Brownie', single: 150, double: null, available: true },
+      { id: 'sz2', name: 'Milky Brownie', category: 'Sizzling Brownie', single: 150, double: null, available: true },
+      { id: 'sz3', name: 'Triple Truffle Brownie', category: 'Sizzling Brownie', single: 170, double: null, available: true },
+      { id: 'sz4', name: 'Creamy Oreo Brownie', category: 'Sizzling Brownie', single: 150, double: null, available: true },
+      { id: 'sz5', name: 'Nutella Brownie', category: 'Sizzling Brownie', single: 180, double: null, available: true },
+      { id: 'sz6', name: 'KitKat Brownie', category: 'Sizzling Brownie', single: 180, double: null, available: true },
+      { id: 'sz7', name: 'Choco Chips Brownie', category: 'Sizzling Brownie', single: 180, double: null, available: true },
+      { id: 'sz8', name: 'Biscoff Brownie', category: 'Sizzling Brownie', single: 180, double: null, available: true },
+      { id: 'sz9', name: 'Royal Ferraro Brownie', category: 'Sizzling Brownie', single: 200, double: null, available: true },
+
+      // Shake
+      { id: 'sh1', name: 'Cold Coffee', category: 'Shake', single: 70, double: null, available: true },
+      { id: 'sh2', name: 'Oreo Shake', category: 'Shake', single: 160, double: null, available: true },
+      { id: 'sh3', name: 'Nutella Shake', category: 'Shake', single: 180, double: null, available: true },
+      { id: 'sh4', name: 'Biscoff Shake', category: 'Shake', single: 200, double: null, available: true },
+      { id: 'sh5', name: 'KitKit Shake', category: 'Shake', single: 160, double: null, available: true },
+      { id: 'sh6', name: 'Brownie Shake', category: 'Shake', single: 160, double: null, available: true },
+      { id: 'sh7', name: 'Peanut Butter Shake', category: 'Shake', single: 160, double: null, available: true },
+
+      // Toppings
+      { id: 'tp1', name: 'Choco Chips Topping', category: 'Toppings', single: 10, double: null, available: true },
+      { id: 'tp2', name: 'Kitkat Topping', category: 'Toppings', single: 20, double: null, available: true },
+      { id: 'tp3', name: 'Oreo Topping', category: 'Toppings', single: 20, double: null, available: true },
+      { id: 'tp4', name: 'Gems Topping', category: 'Toppings', single: 20, double: null, available: true },
+      { id: 'tp5', name: 'Farerro Rocher Topping', category: 'Toppings', single: 40, double: null, available: true },
+      { id: 'tp6', name: 'Brownie Topping', category: 'Toppings', single: 50, double: null, available: true },
+
+      // Ice Cream
+      { id: 'ic1', name: 'Vanilla Ice Cream', category: 'Ice Cream', single: 30, double: null, available: true },
+      { id: 'ic2', name: 'Milk Chocolate Ice Cream', category: 'Ice Cream', single: 30, double: null, available: true },
+      { id: 'ic3', name: 'Dark Chocolate Ice Cream', category: 'Ice Cream', single: 30, double: null, available: true },
+      { id: 'ic4', name: 'White Chocolate Ice Cream', category: 'Ice Cream', single: 30, double: null, available: true },
+      { id: 'ic5', name: 'Nutella Ice Cream', category: 'Ice Cream', single: 30, double: null, available: true },
+      { id: 'ic6', name: 'Biscoff Ice Cream', category: 'Ice Cream', single: 30, double: null, available: true }
+    ];
+
+    const TOPPING_ADDONS = [
+      { id: 'tp1', name: 'Choco Chips', price: 10 },
+      { id: 'tp2', name: 'Kitkat', price: 20 },
+      { id: 'tp3', name: 'Oreo', price: 20 },
+      { id: 'tp4', name: 'Gems', price: 20 },
+      { id: 'tp5', name: 'Farerro Rocher', price: 40 },
+      { id: 'tp6', name: 'Brownie', price: 50 }
+    ];
+
+    const ICECREAM_ADDONS = [
+      { id: 'ic1', name: 'Vanilla Scoop', price: 30 },
+      { id: 'ic2', name: 'Milk Choco Scoop', price: 30 },
+      { id: 'ic3', name: 'Dark Choco Scoop', price: 30 },
+      { id: 'ic4', name: 'White Choco Scoop', price: 30 },
+      { id: 'ic5', name: 'Nutella Scoop', price: 30 },
+      { id: 'ic6', name: 'Biscoff Scoop', price: 30 }
+    ];
+
+    const DENOMINATIONS = [500, 200, 100, 50, 20, 10, 5, 2, 1];
+    const STORAGE_KEY = 'la_waffle_bistro_pos_v1';
+    const SYNC_URL_KEY = 'la_waffle_bistro_gsheet_url';
+    let cloudSyncUrl = '';
+    let syncTimer = null;
+
+    function getProductGroup(menuCategory) {
+      if (menuCategory === 'Signature Bowls') return 'Signature Bowls';
+      if (menuCategory === 'Choco Strawberry Specials') return 'Choco Strawberry Bowls';
+      if (menuCategory === 'Sizzling Brownie') return 'Sizzling Brownie';
+      if (menuCategory === 'Shake') return 'Shakes';
+      if (menuCategory === 'Toppings' || menuCategory === 'Ice Cream') return 'Toppings & Ice Cream';
+      return 'Waffles';
+    }
+
+    const APPS_SCRIPT_TEMPLATE = `function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var storeSheet = ss.getSheetByName('_POS_STATE');
+  var raw = storeSheet ? storeSheet.getRange('A1').getValue() : '';
+  return ContentService.createTextOutput(raw || '{}').setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var payload = JSON.parse(e.postData.contents);
+
+  // 1. Save full JSON state in hidden _POS_STATE sheet for instant multi-device sync
+  var storeSheet = ss.getSheetByName('_POS_STATE') || ss.insertSheet('_POS_STATE');
+  storeSheet.hideSheet();
+  storeSheet.getRange('A1').setValue(JSON.stringify(payload));
+
+  // 2. Sync MAIN_RAW_DATA tab (feeds Monthly_Summary & Product_Analytics)
+  var rawSheet = ss.getSheetByName('MAIN_RAW_DATA');
+  if (rawSheet && Array.isArray(payload.orders)) {
+    var rows = [];
+    payload.orders.forEach(function(o) {
+      var timeStr = new Date(o.createdAt).toLocaleTimeString('en-IN');
+      (o.items || []).forEach(function(it, idx) {
+        rows.push([
+          o.id, o.date, '', timeStr, '#' + String(o.tokenNum).padStart(3, '0'),
+          o.customer || 'Walk-in', o.orderType || 'Dine-In', it.name, it.variant,
+          it.productGroup || 'Waffles', it.category, it.qty, it.unitPrice,
+          it.unitPrice * it.qty, idx === 0 ? (o.discount || 0) : 0,
+          o.paymentMode, o.paid ? 'Paid' : 'Not Paid', o.status, o.notes || ''
+        ]);
+      });
+    });
+    if (rawSheet.getLastRow() > 1) {
+      rawSheet.getRange(2, 1, rawSheet.getLastRow() - 1, 19).clearContent();
+    }
+    if (rows.length) {
+      rawSheet.getRange(2, 1, rows.length, 19).setValues(rows);
+    }
+  }
+
+  // 3. Sync Expenses tab
+  var expSheet = ss.getSheetByName('Expenses');
+  if (expSheet && Array.isArray(payload.expenses)) {
+    var eRows = payload.expenses.map(function(ex) {
+      return [ex.id, ex.date, '', ex.desc, ex.amount, ex.mode];
+    });
+    if (expSheet.getLastRow() > 1) {
+      expSheet.getRange(2, 1, expSheet.getLastRow() - 1, 6).clearContent();
+    }
+    if (eRows.length) {
+      expSheet.getRange(2, 1, eRows.length, 6).setValues(eRows);
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    // ==================== STATE ====================
+    function todayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const DEFAULT_PINNED_IDS = ['sb1', 'sb4', 'bp1', 'nu1', 'bi1', 'sh1'];
+
+    let state = {
+      activeTab: 'pos',
+      menu: JSON.parse(JSON.stringify(DEFAULT_MENU)),
+      orders: [],
+      expenses: [],
+      eodRegisters: {},
+      pos: {
+        category: 'All',
+        search: '',
+        date: todayStr(),
+        cart: [],
+        orderType: 'Dine-In',
+        paymentMode: 'Cash',
+        customer: '',
+        phone: '',
+        notes: '',
+        discount: 0
+      },
+      tracker: {
+        date: todayStr(),
+        statusFilter: 'All'
+      },
+      eod: {
+        date: todayStr()
+      },
+      menuMgr: {
+        search: '',
+        category: 'All'
+      },
+      pendingAddonItem: null
+    };
+
+    let eodChartInstance = null;
+    let historyChartInstance = null;
+
+    // ==================== PERSISTENCE ====================
+    function updateSyncBadge(statusText, isCloud) {
+      const lbl = document.getElementById('sync-status-label');
+      if (lbl) lbl.textContent = statusText;
+      const btn = document.getElementById('open-sync-btn');
+      if (btn) {
+        btn.className = isCloud
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-cocoa-800 hover:bg-cocoa-700 text-amber-300 border border-cocoa-700';
+      }
+    }
+
+    async function pushToCloud() {
+      if (!cloudSyncUrl) return;
+      try {
+        const enrichedOrders = state.orders.map(o => ({
+          ...o,
+          items: (o.items || []).map(it => ({
+            ...it,
+            productGroup: it.productGroup || getProductGroup(it.category)
+          }))
+        }));
+        const payload = {
+          menu: state.menu,
+          orders: enrichedOrders,
+          expenses: state.expenses,
+          eodRegisters: state.eodRegisters,
+          updatedAt: new Date().toISOString()
+        };
+        const res = await fetch(cloudSyncUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) updateSyncBadge('Sheet Synced', true);
+        else updateSyncBadge('Sync Error', false);
+      } catch (e) {
+        updateSyncBadge('Offline / Local', false);
+      }
+    }
+
+    async function pullFromCloud(silent = true) {
+      if (!cloudSyncUrl) return;
+      try {
+        const res = await fetch(cloudSyncUrl);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && typeof data === 'object' && Object.keys(data).length) {
+          if (Array.isArray(data.menu) && data.menu.length) state.menu = data.menu;
+          if (Array.isArray(data.orders)) state.orders = data.orders;
+          if (Array.isArray(data.expenses)) state.expenses = data.expenses;
+          if (data.eodRegisters) state.eodRegisters = data.eodRegisters;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            menu: state.menu,
+            orders: state.orders,
+            expenses: state.expenses,
+            eodRegisters: state.eodRegisters
+          }));
+          updateActiveBadge();
+          if (state.activeTab === 'tracker') renderTracker();
+          if (state.activeTab === 'eod') renderEOD();
+          if (state.activeTab === 'history') renderHistory();
+          if (!silent) showToast('Synced latest orders from Google Sheet!', 'success');
+        }
+        updateSyncBadge('Sheet Synced', true);
+      } catch (e) {
+        updateSyncBadge('Sync Error', false);
+        if (!silent) showToast('Could not reach Google Apps Script URL', 'error');
+      }
+    }
+
+    function saveState() {
+      try {
+        const toSave = {
+          menu: state.menu,
+          orders: state.orders,
+          expenses: state.expenses,
+          eodRegisters: state.eodRegisters
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (e) {
+        // Ignore storage quota or sandbox restriction
+      }
+      if (cloudSyncUrl) pushToCloud();
+    }
+
+    function loadState() {
+      try {
+        cloudSyncUrl = localStorage.getItem(SYNC_URL_KEY) || '';
+      } catch (e) {}
+      if (cloudSyncUrl) {
+        updateSyncBadge('Cloud Synced', true);
+        pullFromCloud(true);
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = setInterval(() => pullFromCloud(true), 8000);
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.menu) && parsed.menu.length) state.menu = parsed.menu;
+          if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
+          if (Array.isArray(parsed.expenses)) state.expenses = parsed.expenses;
+          if (parsed.eodRegisters && typeof parsed.eodRegisters === 'object') state.eodRegisters = parsed.eodRegisters;
+        }
+      } catch (e) {
+        // Ignore
+      }
+      // Ensure pinned property exists on menu items
+      state.menu.forEach(m => {
+        if (typeof m.pinned !== 'boolean') m.pinned = DEFAULT_PINNED_IDS.includes(m.id);
+      });
+    }
+
+    function getItemFrequencyMap() {
+      const freq = {};
+      state.orders.forEach(o => {
+        if (o.status === 'Cancelled') return;
+        (o.items || []).forEach(it => {
+          freq[it.itemId] = (freq[it.itemId] || 0) + Number(it.qty || 1);
+        });
+      });
+      return freq;
+    }
+
+    function getTopOrderedItems(limit = 6) {
+      const freq = getItemFrequencyMap();
+      return [...state.menu]
+        .filter(m => m.available)
+        .sort((a, b) => {
+          const fa = freq[a.id] || 0;
+          const fb = freq[b.id] || 0;
+          if (fb !== fa) return fb - fa;
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return 0;
+        })
+        .slice(0, limit)
+        .map(m => ({ ...m, orderCount: freq[m.id] || 0 }));
+    }
+
+    // ==================== HELPERS ====================
+    function fmtINR(n) {
+      return '₹' + Number(n || 0).toLocaleString('en-IN');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-cocoa-900' : 'bg-emerald-600';
+      el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 2500);
+    }
+
+    function openConfirm(title, msg, onYes) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const yesBtn = document.getElementById('confirm-yes');
+      const noBtn = document.getElementById('confirm-no');
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        yesBtn.onclick = null;
+        noBtn.onclick = null;
+      };
+      yesBtn.onclick = () => { cleanup(); onYes(); };
+      noBtn.onclick = cleanup;
+    }
+
+    function getNextTokenForDate(dateStr) {
+      const dayOrders = state.orders.filter(o => o.date === dateStr);
+      const maxToken = dayOrders.reduce((max, o) => Math.max(max, Number(o.tokenNum || 0)), 0);
+      return maxToken + 1;
+    }
+
+    function formatToken(num) {
+      return '#' + String(num).padStart(3, '0');
+    }
+
+    function timeAgo(isoStr) {
+      const diffMs = Date.now() - new Date(isoStr).getTime();
+      const mins = Math.max(0, Math.floor(diffMs / 60000));
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      return `${hrs}h ${mins % 60}m ago`;
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const activePanel = document.getElementById(`tab-${tabName}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition bg-amber-400 text-cocoa-950';
+        } else {
+          btn.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-cocoa-200 hover:bg-cocoa-800';
+        }
+      });
+
+      if (tabName === 'pos') renderPOS();
+      if (tabName === 'tracker') renderTracker();
+      if (tabName === 'eod') renderEOD();
+      if (tabName === 'history') renderHistory();
+      if (tabName === 'menu') renderMenuManager();
+      lucide.createIcons();
+    }
+
+    function updateActiveBadge() {
+      const activeCount = state.orders.filter(o =>
+        o.date === state.tracker.date && ['New', 'Preparing', 'Ready'].includes(o.status)
+      ).length;
+      document.getElementById('badge-active-orders').textContent = activeCount;
+    }
+
+    // ==================== TAB 1: POS ====================
+    function getCategories() {
+      const cats = [];
+      state.menu.forEach(item => {
+        if (!cats.includes(item.category)) cats.push(item.category);
+      });
+      return ['All', ...cats];
+    }
+
+    function renderPOS() {
+      document.getElementById('pos-date-select').value = state.pos.date;
+      document.getElementById('cart-next-token').textContent = formatToken(getNextTokenForDate(state.pos.date));
+
+      const catWrap = document.getElementById('pos-categories');
+      catWrap.innerHTML = getCategories().map(cat => {
+        const active = state.pos.category === cat;
+        return `<button type="button" data-cat="${escapeHtml(cat)}" class="pos-cat-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${active ? 'bg-cocoa-900 text-amber-300 border-cocoa-900 shadow-sm' : 'bg-white text-cocoa-700 border-cocoa-200 hover:bg-cocoa-100'}">${escapeHtml(cat)}</button>`;
+      }).join('');
+
+      const freqMap = getItemFrequencyMap();
+      const topItems = getTopOrderedItems(6);
+      const topWrap = document.getElementById('pos-top-ordered');
+      topWrap.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-cocoa-800 flex items-center gap-1">
+            <span>🔥 Top / Frequently Ordered</span>
+          </span>
+          <span class="text-[10px] text-cocoa-600">1-tap add · auto-ranks by orders</span>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          ${topItems.map(item => `
+            <button type="button" data-add-id="${item.id}" data-variant="${item.double ? 'Single' : 'Regular'}" class="whitespace-nowrap px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-300 border border-amber-300 text-cocoa-950 text-xs font-bold shadow-xs flex items-center gap-1.5 transition">
+              <span>${escapeHtml(item.name)}</span>
+              <span class="text-cocoa-700 font-semibold">${fmtINR(item.single)}</span>
+              ${item.orderCount > 0 ? `<span class="text-[10px] bg-amber-200 text-cocoa-900 px-1.5 rounded-full">${item.orderCount}×</span>` : '<span class="text-[10px] text-amber-600">★</span>'}
+            </button>
+          `).join('')}
+        </div>
+      `;
+
+      const q = state.pos.search.trim().toLowerCase();
+      let filtered = state.menu.filter(item => {
+        const matchCat = state.pos.category === 'All' || item.category === state.pos.category;
+        const matchQ = !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      if (state.pos.category === 'All' && !q) {
+        filtered = [...filtered].sort((a, b) => {
+          const fa = freqMap[a.id] || 0;
+          const fb = freqMap[b.id] || 0;
+          if (fb !== fa) return fb - fa;
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return 0;
+        });
+      }
+
+      const grid = document.getElementById('pos-menu-grid');
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 text-center text-cocoa-400 text-sm border border-cocoa-200">No menu items match "${escapeHtml(state.pos.search)}"</div>`;
+      } else {
+        grid.innerHTML = filtered.map(item => {
+          const disabled = !item.available;
+          const isAddonCat = item.category === 'Toppings' || item.category === 'Ice Cream';
+          return `
+            <div class="bg-white rounded-2xl p-3 border border-cocoa-200/80 shadow-sm flex flex-col justify-between gap-2.5 ${disabled ? 'opacity-50' : 'hover:border-amber-400 transition'}">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-cocoa-500 bg-cocoa-50 px-2 py-0.5 rounded-md">${escapeHtml(item.category)}</span>
+                  <div class="flex items-center gap-1">
+                    ${(freqMap[item.id] || 0) > 0 ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-md">🔥 ${freqMap[item.id]}×</span>` : (item.pinned ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-md">★ Top</span>' : '')}
+                    ${disabled ? '<span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md">Out of Stock</span>' : ''}
+                  </div>
+                </div>
+                <h3 class="font-bold text-sm text-cocoa-950 mt-1.5 leading-snug">${escapeHtml(item.name)}</h3>
+              </div>
+              <div class="flex items-center gap-1.5 pt-1">
+                ${item.double ? `
+                  <button type="button" ${disabled ? 'disabled' : ''} data-add-id="${item.id}" data-variant="Single" class="flex-1 py-1.5 px-2 rounded-xl bg-cocoa-100 hover:bg-amber-400 hover:text-cocoa-950 text-cocoa-900 text-xs font-bold transition disabled:cursor-not-allowed">
+                    Single · ${fmtINR(item.single)}
+                  </button>
+                  <button type="button" ${disabled ? 'disabled' : ''} data-add-id="${item.id}" data-variant="Double" class="flex-1 py-1.5 px-2 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-bold transition disabled:cursor-not-allowed">
+                    Double · ${fmtINR(item.double)}
+                  </button>
+                ` : `
+                  <button type="button" ${disabled ? 'disabled' : ''} data-add-id="${item.id}" data-variant="Regular" class="flex-1 py-1.5 px-2 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-bold transition disabled:cursor-not-allowed">
+                    Add · ${fmtINR(item.single)}
+                  </button>
+                `}
+                ${!isAddonCat ? `
+                  <button type="button" ${disabled ? 'disabled' : ''} data-custom-id="${item.id}" title="Add with toppings/ice cream" class="p-1.5 rounded-xl bg-amber-100 hover:bg-amber-300 text-cocoa-900 transition disabled:cursor-not-allowed">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      renderCart();
+      lucide.createIcons();
+    }
+
+    function addToCart(itemId, variant, addons = []) {
+      const item = state.menu.find(m => m.id === itemId);
+      if (!item || !item.available) return;
+      const basePrice = variant === 'Double' && item.double ? item.double : item.single;
+      const addonTotal = addons.reduce((s, a) => s + a.price, 0);
+      const unitPrice = basePrice + addonTotal;
+      const addonKey = addons.map(a => a.id).sort().join(',');
+      const cartKey = `${item.id}__${variant}__${addonKey}`;
+
+      const existing = state.pos.cart.find(c => c.cartKey === cartKey);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.pos.cart.push({
+          cartKey,
+          itemId: item.id,
+          name: item.name,
+          category: item.category,
+          variant,
+          addons,
+          unitPrice,
+          qty: 1
+        });
+      }
+      renderCart();
+      showToast(`Added ${item.name} (${variant})`, 'info');
+    }
+
+    function renderCart() {
+      const wrap = document.getElementById('cart-items');
+      if (!state.pos.cart.length) {
+        wrap.innerHTML = `<div class="text-center py-8 text-cocoa-400 text-xs">No items added yet. Tap any menu item on the left.</div>`;
+      } else {
+        wrap.innerHTML = state.pos.cart.map((c, idx) => `
+          <div class="bg-amber-50/50 rounded-xl p-2.5 border border-amber-300 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="font-extrabold text-sm text-cocoa-950 truncate">${escapeHtml(c.name)}</div>
+              <div class="text-xs text-cocoa-700 font-medium">
+                ${escapeHtml(c.variant)} · ${fmtINR(c.unitPrice)}
+                ${c.addons.length ? `<span class="block text-[11px] text-amber-800 font-semibold">+ ${c.addons.map(a => escapeHtml(a.name)).join(', ')}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-cart-dec="${idx}" class="w-7 h-7 rounded-lg bg-white border border-cocoa-300 flex items-center justify-center font-extrabold text-sm hover:bg-cocoa-100">-</button>
+              <span class="text-sm font-extrabold w-5 text-center">${c.qty}</span>
+              <button type="button" data-cart-inc="${idx}" class="w-7 h-7 rounded-lg bg-white border border-cocoa-300 flex items-center justify-center font-extrabold text-sm hover:bg-cocoa-100">+</button>
+              <span class="text-sm font-extrabold text-cocoa-950 w-14 text-right">${fmtINR(c.unitPrice * c.qty)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const subtotal = state.pos.cart.reduce((s, c) => s + c.unitPrice * c.qty, 0);
+      const discount = Math.min(subtotal, Math.max(0, Number(state.pos.discount || 0)));
+      const total = Math.max(0, subtotal - discount);
+
+      document.getElementById('cart-subtotal').textContent = fmtINR(subtotal);
+      document.getElementById('cart-discount-display').textContent = '-' + fmtINR(discount);
+      document.getElementById('cart-total').textContent = fmtINR(total);
+    }
+
+    function openAddonModal(itemId) {
+      const item = state.menu.find(m => m.id === itemId);
+      if (!item) return;
+      state.pendingAddonItem = item;
+      document.getElementById('addon-modal-title').textContent = item.name;
+      document.getElementById('addon-modal-sub').textContent = item.double
+        ? `Choose variant & add-ons (Single ₹${item.single} / Double ₹${item.double})`
+        : `Regular ₹${item.single} — select optional add-ons`;
+
+      const topHtml = TOPPING_ADDONS.map(t => `
+        <label class="flex items-center justify-between gap-2 p-2 rounded-xl border border-cocoa-200 bg-cocoa-50 cursor-pointer text-xs">
+          <span class="flex items-center gap-1.5">
+            <input type="checkbox" class="addon-chk accent-cocoa-900" data-type="topping" value="${t.id}" data-name="${escapeHtml(t.name)}" data-price="${t.price}" />
+            <span class="font-medium">${escapeHtml(t.name)}</span>
+          </span>
+          <span class="font-bold text-cocoa-800">+₹${t.price}</span>
+        </label>
+      `).join('');
+      document.getElementById('addon-toppings-list').innerHTML = topHtml;
+
+      const iceHtml = ICECREAM_ADDONS.map(ic => `
+        <label class="flex items-center justify-between gap-2 p-2 rounded-xl border border-cocoa-200 bg-cocoa-50 cursor-pointer text-xs">
+          <span class="flex items-center gap-1.5">
+            <input type="checkbox" class="addon-chk accent-cocoa-900" data-type="icecream" value="${ic.id}" data-name="${escapeHtml(ic.name)}" data-price="${ic.price}" />
+            <span class="font-medium">${escapeHtml(ic.name)}</span>
+          </span>
+          <span class="font-bold text-cocoa-800">+₹${ic.price}</span>
+        </label>
+      `).join('');
+      document.getElementById('addon-icecream-list').innerHTML = iceHtml;
+
+      const modal = document.getElementById('addon-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function placeOrder() {
+      if (!state.pos.cart.length) {
+        showToast('Add at least one item to place an order', 'error');
+        return;
+      }
+      const dateStr = state.pos.date || todayStr();
+      const tokenNum = getNextTokenForDate(dateStr);
+      const subtotal = state.pos.cart.reduce((s, c) => s + c.unitPrice * c.qty, 0);
+      const discount = Math.min(subtotal, Math.max(0, Number(state.pos.discount || 0)));
+      const total = Math.max(0, subtotal - discount);
+
+      const newOrder = {
+        id: 'ORD-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        tokenNum,
+        date: dateStr,
+        createdAt: new Date().toISOString(),
+        orderType: state.pos.orderType,
+        paymentMode: state.pos.paymentMode,
+        paid: state.pos.paymentMode !== 'Pending',
+        customer: state.pos.customer.trim() || 'Walk-in',
+        phone: state.pos.phone.trim(),
+        notes: state.pos.notes.trim(),
+        items: state.pos.cart.map(c => ({ ...JSON.parse(JSON.stringify(c)), prepped: false })),
+        subtotal,
+        discount,
+        total,
+        status: 'New'
+      };
+
+      state.orders.unshift(newOrder);
+      state.pos.cart = [];
+      state.pos.customer = '';
+      state.pos.phone = '';
+      state.pos.notes = '';
+      state.pos.discount = 0;
+
+      document.getElementById('cart-customer').value = '';
+      document.getElementById('cart-phone').value = '';
+      document.getElementById('cart-notes').value = '';
+      document.getElementById('cart-discount').value = '0';
+
+      saveState();
+      renderPOS();
+      updateActiveBadge();
+      showToast(`Order ${formatToken(tokenNum)} logged! (${fmtINR(total)})`, 'success');
+    }
+
+    // ==================== TAB 2: ORDER STATUS TRACKER ====================
+    const STATUS_COLORS = {
+      New: 'bg-sky-100 text-sky-800 border-sky-200',
+      Preparing: 'bg-amber-100 text-amber-800 border-amber-200',
+      Ready: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      Served: 'bg-cocoa-100 text-cocoa-800 border-cocoa-200',
+      Cancelled: 'bg-rose-100 text-rose-800 border-rose-200'
+    };
+
+    const NEXT_STATUS = {
+      New: 'Preparing',
+      Preparing: 'Ready',
+      Ready: 'Served'
+    };
+
+    function renderTracker() {
+      document.getElementById('tracker-date').value = state.tracker.date;
+      const dayOrders = state.orders.filter(o => o.date === state.tracker.date);
+
+      document.querySelectorAll('.tracker-filter-btn').forEach(btn => {
+        const active = btn.dataset.status === state.tracker.statusFilter;
+        btn.className = `tracker-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition ${active ? 'bg-cocoa-900 text-white' : 'bg-cocoa-100 text-cocoa-800 hover:bg-cocoa-200'}`;
+      });
+
+      const counts = { New: 0, Preparing: 0, Ready: 0, Served: 0, Cancelled: 0 };
+      dayOrders.forEach(o => { if (counts[o.status] !== undefined) counts[o.status]++; });
+
+      document.getElementById('tracker-stats').innerHTML = Object.entries(counts).map(([st, cnt]) => `
+        <div class="bg-white rounded-xl p-3 border border-cocoa-200/80 flex items-center justify-between">
+          <span class="text-xs font-semibold text-cocoa-600">${st}</span>
+          <span class="text-lg font-extrabold text-cocoa-950">${cnt}</span>
+        </div>
+      `).join('');
+
+      // Build Item-Wise Prep Summary (Exact total qty to prep + who ordered each)
+      const pendingByItem = {};
+      dayOrders.forEach(o => {
+        if (!['New', 'Preparing'].includes(o.status)) return;
+        o.items.forEach((it, idx) => {
+          if (it.prepped) return;
+          const key = `${it.name} (${it.variant})`;
+          if (!pendingByItem[key]) pendingByItem[key] = [];
+          pendingByItem[key].push({
+            orderId: o.id,
+            itemIdx: idx,
+            tokenNum: o.tokenNum,
+            customer: o.customer,
+            orderType: o.orderType,
+            qty: it.qty
+          });
+        });
+      });
+
+      const lookupWrap = document.getElementById('tracker-item-lookup');
+      const lookupEntries = Object.entries(pendingByItem).sort((a, b) => {
+        const qa = a[1].reduce((s, e) => s + e.qty, 0);
+        const qb = b[1].reduce((s, e) => s + e.qty, 0);
+        return qb - qa;
+      });
+      if (!lookupEntries.length) {
+        lookupWrap.innerHTML = `
+          <div class="flex items-center justify-between text-xs text-cocoa-500">
+            <span class="font-bold text-cocoa-800">Items To Prep (Kitchen Queue)</span>
+            <span>All active items are prepped!</span>
+          </div>
+        `;
+      } else {
+        const totalPendingQty = lookupEntries.reduce((sum, [, arr]) => sum + arr.reduce((s, e) => s + e.qty, 0), 0);
+        lookupWrap.innerHTML = `
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-900">Items To Prep Now (${totalPendingQty} total) · Tell Kitchen:</span>
+            <span class="text-[11px] text-cocoa-600">Tap a customer when Golu / Manjit / Mama says ready</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${lookupEntries.map(([itemLabel, entries]) => {
+              const totalQty = entries.reduce((s, e) => s + e.qty, 0);
+              return `
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-xl px-3 py-2 flex flex-col gap-1.5">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-lg bg-cocoa-900 text-amber-300 text-sm font-extrabold">${totalQty}×</span>
+                    <span class="text-sm font-extrabold text-cocoa-950">${escapeHtml(itemLabel)}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    ${entries.map(en => {
+                      const isParcel = en.orderType === 'Parcel' || en.orderType === 'Takeaway';
+                      return `
+                        <button type="button" data-prep-item="${en.orderId}::${en.itemIdx}" class="px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-600 hover:text-white border ${isParcel ? 'border-purple-400' : 'border-amber-300'} text-[11px] font-bold text-cocoa-900 transition" title="Mark prepared for ${escapeHtml(en.customer)}">
+                          ${formatToken(en.tokenNum)} ${escapeHtml(en.customer)} (${en.qty})${isParcel ? ' 📦' : ''} ✓
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      const filtered = state.tracker.statusFilter === 'All'
+        ? dayOrders
+        : dayOrders.filter(o => o.status === state.tracker.statusFilter);
+
+      const grid = document.getElementById('tracker-grid');
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-10 text-center text-cocoa-400 text-sm border border-cocoa-200">No orders found for ${state.tracker.date} (${state.tracker.statusFilter}).</div>`;
+      } else {
+        grid.innerHTML = filtered.map(o => {
+          const nextSt = NEXT_STATUS[o.status];
+          const badgeCls = STATUS_COLORS[o.status] || 'bg-gray-100 text-gray-800';
+          const isGiven = o.status === 'Served';
+          const isParcel = o.orderType === 'Parcel' || o.orderType === 'Takeaway';
+          return `
+            <div class="bg-white rounded-2xl p-4 border-2 shadow-sm flex flex-col justify-between gap-3 ${isGiven ? 'border-cocoa-200 bg-cocoa-50/70 opacity-70' : isParcel ? 'border-purple-400 ring-2 ring-purple-100' : o.status === 'Ready' ? 'border-emerald-400 ring-2 ring-emerald-200' : 'border-cocoa-200/80'}">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-extrabold text-sm px-2 py-0.5 rounded-lg bg-cocoa-900 text-amber-300">${formatToken(o.tokenNum)}</span>
+                    <span class="font-extrabold text-lg text-cocoa-950 truncate ${isGiven ? 'line-through decoration-2 decoration-rose-600' : ''}">${escapeHtml(o.customer)}</span>
+                  </div>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${badgeCls}">${isGiven ? 'Order Given ✓' : o.status}</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-cocoa-500 mt-1.5">
+                  <div class="flex items-center gap-1.5">
+                    ${isParcel ? '<span class="px-2 py-0.5 rounded-md bg-purple-600 text-white font-extrabold text-[11px] tracking-wide">📦 PARCEL</span>' : '<span class="px-2 py-0.5 rounded-md bg-cocoa-100 text-cocoa-700 font-bold text-[11px]">🍽️ Dine-In</span>'}
+                    ${o.phone ? `<span>${escapeHtml(o.phone)}</span>` : ''}
+                  </div>
+                  <span>${timeAgo(o.createdAt)}</span>
+                </div>
+
+                <ul class="mt-2.5 pt-2 border-t border-cocoa-100 flex flex-col gap-1.5 text-xs">
+                  ${o.items.map((it, idx) => `
+                    <li class="flex items-center justify-between gap-2">
+                      <button type="button" data-prep-item="${o.id}::${idx}" class="text-left flex items-center gap-1.5 flex-1 min-w-0 group">
+                        <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${it.prepped || isGiven ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-cocoa-300 bg-white group-hover:border-emerald-500'}">${it.prepped || isGiven ? '✓' : ''}</span>
+                        <span class="text-cocoa-900 truncate ${it.prepped || isGiven ? 'line-through text-cocoa-400' : ''}"><span class="font-bold">${it.qty}×</span> ${escapeHtml(it.name)} <span class="text-cocoa-500">(${escapeHtml(it.variant)})</span></span>
+                      </button>
+                      <span class="font-semibold text-cocoa-800 shrink-0">${fmtINR(it.unitPrice * it.qty)}</span>
+                    </li>
+                    ${it.addons && it.addons.length ? `<li class="text-[10px] text-amber-700 pl-5 -mt-1">+ ${it.addons.map(a => escapeHtml(a.name)).join(', ')}</li>` : ''}
+                  `).join('')}
+                </ul>
+                ${o.notes ? `<div class="mt-2 text-[11px] bg-amber-50 text-amber-900 px-2.5 py-1.5 rounded-lg border border-amber-200">Note: ${escapeHtml(o.notes)}</div>` : ''}
+              </div>
+
+              <div class="pt-2.5 border-t border-cocoa-100 flex flex-col gap-2">
+                <div class="flex items-center justify-between text-xs">
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-toggle-pay="${o.id}" class="px-2.5 py-1 rounded-lg font-extrabold text-xs border-2 ${o.paid ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-600 text-white border-rose-700 animate-pulse'}">
+                      ${o.paid ? `✓ PAID (${o.paymentMode})` : '⏳ NOT PAID · Tap if Received'}
+                    </button>
+                  </div>
+                  <span class="font-extrabold text-sm text-cocoa-950">${fmtINR(o.total)}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${o.status === 'Ready' ? `
+                    <button type="button" data-advance-id="${o.id}" class="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                      Call Name &amp; Give Order (Strike) ✓
+                    </button>
+                  ` : nextSt ? `
+                    <button type="button" data-advance-id="${o.id}" class="flex-1 py-1.5 rounded-xl bg-cocoa-900 hover:bg-cocoa-800 text-amber-300 text-xs font-bold transition">
+                      Mark ${nextSt} →
+                    </button>
+                  ` : ''}
+                  ${o.status !== 'Served' && o.status !== 'Ready' && o.status !== 'Cancelled' ? `
+                    <button type="button" data-give-id="${o.id}" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold" title="Mark Order Given (Strike)">
+                      Given ✓
+                    </button>
+                  ` : ''}
+                  <button type="button" data-receipt-id="${o.id}" class="px-2.5 py-1.5 rounded-xl bg-cocoa-100 hover:bg-cocoa-200 text-cocoa-800 text-xs font-semibold" title="View / Print Bill">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                  </button>
+                  ${o.status !== 'Cancelled' && o.status !== 'Served' ? `
+                    <button type="button" data-cancel-id="${o.id}" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold" title="Cancel Order">
+                      <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      updateActiveBadge();
+      lucide.createIcons();
+    }
+
+    function openReceiptModal(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      const area = document.getElementById('receipt-print-area');
+      const timeStr = new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      area.innerHTML = `
+        <div class="text-center border-b border-dashed border-cocoa-300 pb-2">
+          <div class="font-extrabold text-sm">LA WAFFLE BISTRO</div>
+          <div class="text-[10px] text-cocoa-600">HL College Road, Ahmedabad</div>
+          <div class="text-[10px] text-cocoa-600">@lawafflebistro</div>
+        </div>
+        <div class="flex justify-between text-[11px] pt-1">
+          <span>Token: <strong>${formatToken(o.tokenNum)}</strong></span>
+          <span>${o.date} ${timeStr}</span>
+        </div>
+        <div class="flex justify-between text-[11px]">
+          <span>Customer: ${escapeHtml(o.customer)}</span>
+          <span>${escapeHtml(o.orderType)}</span>
+        </div>
+        <div class="border-t border-b border-dashed border-cocoa-300 py-2 my-1 flex flex-col gap-1">
+          ${o.items.map(it => `
+            <div class="flex justify-between">
+              <span>${it.qty}x ${escapeHtml(it.name)} (${escapeHtml(it.variant)})</span>
+              <span>${fmtINR(it.unitPrice * it.qty)}</span>
+            </div>
+            ${it.addons && it.addons.length ? `<div class="text-[10px] text-cocoa-600 pl-3">+ ${it.addons.map(a => escapeHtml(a.name)).join(', ')}</div>` : ''}
+          `).join('')}
+        </div>
+        <div class="flex justify-between"><span>Subtotal</span><span>${fmtINR(o.subtotal)}</span></div>
+        ${o.discount ? `<div class="flex justify-between"><span>Discount</span><span>-${fmtINR(o.discount)}</span></div>` : ''}
+        <div class="flex justify-between font-extrabold text-sm border-t border-cocoa-300 pt-1">
+          <span>TOTAL</span>
+          <span>${fmtINR(o.total)}</span>
+        </div>
+        <div class="text-center text-[10px] text-cocoa-600 pt-2">
+          Payment: ${o.paid ? o.paymentMode + ' (PAID)' : 'PENDING'} · Thank you!
+        </div>
+      `;
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // ==================== TAB 3: EOD CALCULATOR ====================
+    function getEODStats(dateStr) {
+      const dayOrders = state.orders.filter(o => o.date === dateStr && o.status !== 'Cancelled');
+      const cancelled = state.orders.filter(o => o.date === dateStr && o.status === 'Cancelled').length;
+      const dayExpenses = state.expenses.filter(e => e.date === dateStr);
+
+      let gross = 0, discount = 0, netSales = 0, cashSales = 0, upiSales = 0, cardSales = 0, pendingSales = 0;
+      dayOrders.forEach(o => {
+        gross += o.subtotal;
+        discount += o.discount;
+        netSales += o.total;
+        if (!o.paid || o.paymentMode === 'Pending') pendingSales += o.total;
+        else if (o.paymentMode === 'Cash') cashSales += o.total;
+        else if (o.paymentMode === 'UPI') upiSales += o.total;
+        else if (o.paymentMode === 'Card') cardSales += o.total;
+      });
+
+      const cashExpenses = dayExpenses.filter(e => e.mode === 'Cash').reduce((s, e) => s + Number(e.amount), 0);
+      const upiExpenses = dayExpenses.filter(e => e.mode === 'UPI').reduce((s, e) => s + Number(e.amount), 0);
+      const totalExpenses = cashExpenses + upiExpenses;
+
+      return {
+        orderCount: dayOrders.length,
+        cancelled,
+        gross,
+        discount,
+        netSales,
+        aov: dayOrders.length ? Math.round(netSales / dayOrders.length) : 0,
+        cashSales,
+        upiSales,
+        cardSales,
+        pendingSales,
+        cashExpenses,
+        upiExpenses,
+        totalExpenses,
+        netProfit: netSales - totalExpenses,
+        dayOrders,
+        dayExpenses
+      };
+    }
+
+    function renderEOD() {
+      const dateStr = state.eod.date;
+      document.getElementById('eod-date').value = dateStr;
+      const stats = getEODStats(dateStr);
+
+      document.getElementById('eod-kpis').innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">Net Sales (${stats.orderCount} orders)</div>
+          <div class="text-xl font-extrabold text-cocoa-950 mt-0.5">${fmtINR(stats.netSales)}</div>
+          <div class="text-[10px] text-cocoa-500 mt-0.5">Avg Order: ${fmtINR(stats.aov)} · Cancelled: ${stats.cancelled}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">Cash Sales</div>
+          <div class="text-xl font-extrabold text-emerald-700 mt-0.5">${fmtINR(stats.cashSales)}</div>
+          <div class="text-[10px] text-cocoa-500 mt-0.5">Cash Expenses: -${fmtINR(stats.cashExpenses)}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">UPI Sales</div>
+          <div class="text-xl font-extrabold text-sky-700 mt-0.5">${fmtINR(stats.upiSales)}</div>
+          <div class="text-[10px] text-cocoa-500 mt-0.5">Digital payments</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">Total Expenses</div>
+          <div class="text-xl font-extrabold text-rose-600 mt-0.5">${fmtINR(stats.totalExpenses)}</div>
+          <div class="text-[10px] text-cocoa-500 mt-0.5">Pending Bills: ${fmtINR(stats.pendingSales)}</div>
+        </div>
+        <div class="bg-cocoa-900 rounded-2xl p-3.5 text-cocoa-50 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-300">Net Day Profit</div>
+          <div class="text-xl font-extrabold text-amber-300 mt-0.5">${fmtINR(stats.netProfit)}</div>
+          <div class="text-[10px] text-cocoa-300 mt-0.5">Discounts Given: ${fmtINR(stats.discount)}</div>
+        </div>
+      `;
+
+      const reg = state.eodRegisters[dateStr] || { openingFloat: 1000, counts: {} };
+      document.getElementById('eod-opening-float').value = reg.openingFloat;
+
+      document.getElementById('eod-denominations').innerHTML = DENOMINATIONS.map(d => {
+        const cnt = Number((reg.counts && reg.counts[d]) || 0);
+        return `
+          <div class="flex items-center justify-between bg-cocoa-50 px-2.5 py-1.5 rounded-xl border border-cocoa-200/70">
+            <span class="text-xs font-bold text-cocoa-900">₹${d}</span>
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] text-cocoa-400">×</span>
+              <input type="number" min="0" data-denom="${d}" value="${cnt}" class="denom-input w-14 px-1.5 py-1 text-right text-xs font-bold bg-white border border-cocoa-200 rounded-lg" />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateCashReconciliation(dateStr);
+
+      const expWrap = document.getElementById('eod-expenses-list');
+      if (!stats.dayExpenses.length) {
+        expWrap.innerHTML = `<div class="text-xs text-cocoa-400 text-center py-4">No expenses logged for ${dateStr}</div>`;
+      } else {
+        expWrap.innerHTML = stats.dayExpenses.map(ex => `
+          <div class="flex items-center justify-between bg-cocoa-50 px-3 py-2 rounded-xl border border-cocoa-200/70 text-xs">
+            <div>
+              <span class="font-semibold text-cocoa-900">${escapeHtml(ex.desc)}</span>
+              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-cocoa-200 text-cocoa-800 font-semibold">${ex.mode}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-rose-600">-${fmtINR(ex.amount)}</span>
+              <button type="button" data-del-exp="${ex.id}" class="text-cocoa-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const itemCounts = {};
+      stats.dayOrders.forEach(o => {
+        o.items.forEach(it => {
+          itemCounts[it.name] = (itemCounts[it.name] || 0) + it.qty;
+        });
+      });
+      const sortedItems = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const ctx = document.getElementById('eod-chart').getContext('2d');
+      if (eodChartInstance) eodChartInstance.destroy();
+      eodChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: sortedItems.length ? sortedItems.map(x => x[0]) : ['No orders yet'],
+          datasets: [{
+            label: 'Qty Sold',
+            data: sortedItems.length ? sortedItems.map(x => x[1]) : [0],
+            backgroundColor: '#c67642',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+
+      lucide.createIcons();
+    }
+
+    function updateCashReconciliation(dateStr) {
+      const stats = getEODStats(dateStr);
+      const opening = Number(document.getElementById('eod-opening-float').value || 0);
+      let counted = 0;
+      document.querySelectorAll('.denom-input').forEach(inp => {
+        const d = Number(inp.dataset.denom);
+        const c = Math.max(0, Number(inp.value || 0));
+        counted += d * c;
+      });
+      const expected = opening + stats.cashSales - stats.cashExpenses;
+      const diff = counted - expected;
+      const diffLabel = diff === 0 ? 'Exact Match' : diff > 0 ? `+${fmtINR(diff)} Excess` : `-${fmtINR(Math.abs(diff))} Short`;
+      const diffColor = diff === 0 ? 'text-emerald-300' : diff > 0 ? 'text-amber-300' : 'text-rose-300';
+
+      document.getElementById('eod-cash-reconciliation').innerHTML = `
+        <div class="flex justify-between"><span>Opening Float + Cash Sales - Cash Exp:</span><span class="font-bold">${fmtINR(expected)}</span></div>
+        <div class="flex justify-between"><span>Actual Counted Cash in Drawer:</span><span class="font-bold text-amber-300">${fmtINR(counted)}</span></div>
+        <div class="flex justify-between border-t border-cocoa-700 pt-1.5 mt-0.5 text-sm font-extrabold">
+          <span>Drawer Variance:</span>
+          <span class="${diffColor}">${diffLabel}</span>
+        </div>
+      `;
+    }
+
+    function saveEODRegister() {
+      const dateStr = state.eod.date;
+      const openingFloat = Math.max(0, Number(document.getElementById('eod-opening-float').value || 0));
+      const counts = {};
+      document.querySelectorAll('.denom-input').forEach(inp => {
+        counts[inp.dataset.denom] = Math.max(0, Number(inp.value || 0));
+      });
+      state.eodRegisters[dateStr] = { openingFloat, counts, savedAt: new Date().toISOString() };
+      saveState();
+      updateCashReconciliation(dateStr);
+      showToast(`EOD Cash Count saved for ${dateStr}`, 'success');
+    }
+
+    function copyWhatsAppEOD() {
+      const dateStr = state.eod.date;
+      const s = getEODStats(dateStr);
+      const text = [
+        `*LA WAFFLE BISTRO — EOD REPORT (${dateStr})*`,
+        `Orders: ${s.orderCount} (Cancelled: ${s.cancelled})`,
+        `Gross Sales: ${fmtINR(s.gross)}`,
+        `Discounts: ${fmtINR(s.discount)}`,
+        `*Net Sales: ${fmtINR(s.netSales)}*`,
+        `---`,
+        `Cash: ${fmtINR(s.cashSales)}`,
+        `UPI: ${fmtINR(s.upiSales)}`,
+        `Pending: ${fmtINR(s.pendingSales)}`,
+        `---`,
+        `Expenses: ${fmtINR(s.totalExpenses)} (Cash ${fmtINR(s.cashExpenses)} / UPI ${fmtINR(s.upiExpenses)})`,
+        `*Net Profit: ${fmtINR(s.netProfit)}*`
+      ].join('\n');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('WhatsApp summary copied!', 'success')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('WhatsApp summary copied!', 'success'); }
+      catch (e) { showToast('Could not copy automatically', 'error'); }
+      ta.remove();
+    }
+
+    function exportDayCSV() {
+      const dateStr = state.eod.date;
+      const dayOrders = state.orders.filter(o => o.date === dateStr);
+      if (!dayOrders.length) {
+        showToast('No orders to export for this date', 'error');
+        return;
+      }
+      const rows = [['Token', 'Date', 'Time', 'Type', 'Customer', 'Status', 'Payment', 'Paid', 'Subtotal', 'Discount', 'Total', 'Items']];
+      dayOrders.forEach(o => {
+        const itemsStr = o.items.map(i => `${i.qty}x ${i.name} (${i.variant})`).join(' | ');
+        rows.push([
+          formatToken(o.tokenNum),
+          o.date,
+          new Date(o.createdAt).toLocaleTimeString('en-IN'),
+          o.orderType,
+          `"${(o.customer || '').replace(/"/g, '""')}"`,
+          o.status,
+          o.paymentMode,
+          o.paid ? 'Yes' : 'No',
+          o.subtotal,
+          o.discount,
+          o.total,
+          `"${itemsStr.replace(/"/g, '""')}"`
+        ]);
+      });
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LaWaffleBistro_${dateStr}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${dayOrders.length} orders to CSV`, 'success');
+    }
+
+    // ==================== TAB 4: DAY-TO-DAY TRACKER ====================
+    function renderHistory() {
+      const dateSet = new Set([todayStr()]);
+      state.orders.forEach(o => dateSet.add(o.date));
+      state.expenses.forEach(e => dateSet.add(e.date));
+      const datesDesc = Array.from(dateSet).sort((a, b) => b.localeCompare(a));
+
+      let totalOrders = 0, totalRev = 0, totalExp = 0;
+      const dailyRows = datesDesc.map(d => {
+        const s = getEODStats(d);
+        totalOrders += s.orderCount;
+        totalRev += s.netSales;
+        totalExp += s.totalExpenses;
+        return { date: d, ...s };
+      });
+
+      document.getElementById('history-kpis').innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">Tracked Days</div>
+          <div class="text-xl font-extrabold text-cocoa-950 mt-0.5">${dailyRows.length}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">Cumulative Orders</div>
+          <div class="text-xl font-extrabold text-cocoa-950 mt-0.5">${totalOrders}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-500">Cumulative Sales</div>
+          <div class="text-xl font-extrabold text-emerald-700 mt-0.5">${fmtINR(totalRev)}</div>
+        </div>
+        <div class="bg-cocoa-900 rounded-2xl p-3.5 text-cocoa-50 shadow-sm">
+          <div class="text-[11px] font-semibold text-cocoa-300">Cumulative Net Profit</div>
+          <div class="text-xl font-extrabold text-amber-300 mt-0.5">${fmtINR(totalRev - totalExp)}</div>
+        </div>
+      `;
+
+      document.getElementById('history-table-body').innerHTML = dailyRows.map(r => `
+        <tr class="hover:bg-cocoa-50/70">
+          <td class="px-4 py-3 font-bold text-cocoa-950">${r.date}</td>
+          <td class="px-4 py-3">${r.orderCount}</td>
+          <td class="px-4 py-3 font-semibold">${fmtINR(r.netSales)}</td>
+          <td class="px-4 py-3 text-emerald-700 font-medium">${fmtINR(r.cashSales)}</td>
+          <td class="px-4 py-3 text-sky-700 font-medium">${fmtINR(r.upiSales + r.cardSales)}</td>
+          <td class="px-4 py-3 text-rose-600 font-medium">${fmtINR(r.totalExpenses)}</td>
+          <td class="px-4 py-3 font-extrabold ${r.netProfit >= 0 ? 'text-cocoa-950' : 'text-rose-600'}">${fmtINR(r.netProfit)}</td>
+          <td class="px-4 py-3 text-right">
+            <button type="button" data-open-eod="${r.date}" class="px-2.5 py-1 rounded-lg bg-cocoa-100 hover:bg-amber-300 text-cocoa-900 font-semibold text-[11px] transition">Open EOD</button>
+          </td>
+        </tr>
+      `).join('');
+
+      const chartRows = dailyRows.slice(0, 14).reverse();
+      const ctx = document.getElementById('history-chart').getContext('2d');
+      if (historyChartInstance) historyChartInstance.destroy();
+      historyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: chartRows.map(r => r.date),
+          datasets: [
+            { label: 'Sales (₹)', data: chartRows.map(r => r.netSales), backgroundColor: '#5c2d18', borderRadius: 6 },
+            { label: 'Expenses (₹)', data: chartRows.map(r => r.totalExpenses), backgroundColor: '#e11d48', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function loadSampleHistory() {
+      const base = new Date();
+      const sampleMenuIds = ['sb1', 'sb4', 'cs1', 'bp1', 'nu1', 'bi1', 'sw5', 'sh2', 'sz5'];
+      const modes = ['Cash', 'UPI', 'UPI', 'Cash', 'UPI'];
+      let added = 0;
+
+      for (let d = 1; d <= 5; d++) {
+        const dt = new Date(base);
+        dt.setDate(dt.getDate() - d);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        const dateStr = `${y}-${m}-${day}`;
+        if (state.orders.some(o => o.date === dateStr)) continue;
+
+        const numOrders = 5 + (d % 4);
+        for (let i = 1; i <= numOrders; i++) {
+          const mItem = state.menu.find(x => x.id === sampleMenuIds[(i + d) % sampleMenuIds.length]) || state.menu[0];
+          const qty = (i % 2) + 1;
+          const total = mItem.single * qty;
+          state.orders.push({
+            id: `DEMO-${dateStr}-${i}`,
+            tokenNum: i,
+            date: dateStr,
+            createdAt: dt.toISOString(),
+            orderType: i % 3 === 0 ? 'Takeaway' : 'Dine-In',
+            paymentMode: modes[(i + d) % modes.length],
+            paid: true,
+            customer: `Guest ${i}`,
+            phone: '',
+            notes: '',
+            items: [{ cartKey: mItem.id, itemId: mItem.id, name: mItem.name, category: mItem.category, variant: 'Regular', addons: [], unitPrice: mItem.single, qty }],
+            subtotal: total,
+            discount: 0,
+            total,
+            status: 'Served'
+          });
+          added++;
+        }
+        state.expenses.push({
+          id: `EXP-DEMO-${dateStr}`,
+          date: dateStr,
+          desc: 'Milk, Strawberries & Supplies',
+          amount: 350 + d * 40,
+          mode: 'Cash'
+        });
+      }
+      saveState();
+      renderHistory();
+      showToast(added ? `Loaded ${added} sample orders across past 5 days` : 'Sample history already present', 'info');
+    }
+
+    // ==================== TAB 5: MENU MANAGER ====================
+    function renderMenuManager() {
+      const catSelect = document.getElementById('menu-mgr-cat');
+      const cats = getCategories();
+      catSelect.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}" ${state.menuMgr.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+
+      const q = state.menuMgr.search.trim().toLowerCase();
+      const filtered = state.menu.filter(m => {
+        const mc = state.menuMgr.category === 'All' || m.category === state.menuMgr.category;
+        const mq = !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q);
+        return mc && mq;
+      });
+
+      document.getElementById('menu-mgr-list').innerHTML = filtered.map(m => `
+        <div class="bg-white rounded-2xl p-3.5 border border-cocoa-200/80 shadow-sm flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="text-[10px] font-bold uppercase text-cocoa-500">${escapeHtml(m.category)}</div>
+            <div class="font-bold text-sm text-cocoa-950 truncate">${escapeHtml(m.name)}</div>
+            <div class="text-xs text-cocoa-700 font-semibold mt-0.5">
+              ${m.double ? `Single ${fmtINR(m.single)} · Double ${fmtINR(m.double)}` : fmtINR(m.single)}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-toggle-pin="${m.id}" class="px-2 py-1 rounded-lg text-[11px] font-bold border ${m.pinned ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-cocoa-50 text-cocoa-400 border-cocoa-200'}" title="Pin to Top Ordered">
+              ★
+            </button>
+            <button type="button" data-toggle-stock="${m.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${m.available ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
+              ${m.available ? 'In Stock' : 'Out'}
+            </button>
+            <button type="button" data-edit-menu="${m.id}" class="p-1.5 rounded-lg bg-cocoa-100 hover:bg-cocoa-200 text-cocoa-800" title="Edit">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" data-del-menu="${m.id}" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700" title="Delete">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('cat-suggestions').innerHTML = cats.filter(c => c !== 'All').map(c => `<option value="${escapeHtml(c)}">`).join('');
+      lucide.createIcons();
+    }
+
+    function openMenuModal(itemId = null) {
+      const item = itemId ? state.menu.find(m => m.id === itemId) : null;
+      document.getElementById('menu-modal-title').textContent = item ? 'Edit Menu Item' : 'Add Menu Item';
+      document.getElementById('menu-edit-id').value = item ? item.id : '';
+      document.getElementById('menu-edit-name').value = item ? item.name : '';
+      document.getElementById('menu-edit-cat').value = item ? item.category : '';
+      document.getElementById('menu-edit-single').value = item ? item.single : '';
+      document.getElementById('menu-edit-double').value = item && item.double ? item.double : '';
+      const modal = document.getElementById('menu-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    function setupEvents() {
+      const updateClock = () => {
+        const now = new Date();
+        document.getElementById('header-clock').textContent =
+          now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) +
+          ' · ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      };
+      updateClock();
+      setInterval(updateClock, 30000);
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      const posSearch = document.getElementById('pos-search');
+      const posClear = document.getElementById('pos-search-clear');
+      posSearch.addEventListener('input', e => {
+        state.pos.search = e.target.value;
+        posClear.classList.toggle('hidden', !e.target.value);
+        renderPOS();
+      });
+      posClear.addEventListener('click', () => {
+        state.pos.search = '';
+        posSearch.value = '';
+        posClear.classList.add('hidden');
+        renderPOS();
+      });
+      document.getElementById('pos-date-select').addEventListener('change', e => {
+        state.pos.date = e.target.value || todayStr();
+        renderPOS();
+      });
+
+      document.getElementById('pos-categories').addEventListener('click', e => {
+        const btn = e.target.closest('.pos-cat-btn');
+        if (!btn) return;
+        state.pos.category = btn.dataset.cat;
+        renderPOS();
+      });
+
+      document.getElementById('pos-top-ordered').addEventListener('click', e => {
+        const addBtn = e.target.closest('[data-add-id]');
+        if (addBtn) addToCart(addBtn.dataset.addId, addBtn.dataset.variant);
+      });
+
+      document.getElementById('pos-menu-grid').addEventListener('click', e => {
+        const addBtn = e.target.closest('[data-add-id]');
+        if (addBtn) {
+          addToCart(addBtn.dataset.addId, addBtn.dataset.variant);
+          return;
+        }
+        const custBtn = e.target.closest('[data-custom-id]');
+        if (custBtn) {
+          openAddonModal(custBtn.dataset.customId);
+        }
+      });
+
+      document.getElementById('cart-items').addEventListener('click', e => {
+        const inc = e.target.closest('[data-cart-inc]');
+        if (inc) {
+          state.pos.cart[Number(inc.dataset.cartInc)].qty += 1;
+          renderCart();
+          return;
+        }
+        const dec = e.target.closest('[data-cart-dec]');
+        if (dec) {
+          const idx = Number(dec.dataset.cartDec);
+          if (state.pos.cart[idx].qty > 1) state.pos.cart[idx].qty -= 1;
+          else state.pos.cart.splice(idx, 1);
+          renderCart();
+        }
+      });
+
+      document.getElementById('cart-clear-btn').addEventListener('click', () => {
+        state.pos.cart = [];
+        renderCart();
+      });
+
+      document.getElementById('order-type-group').addEventListener('click', e => {
+        const btn = e.target.closest('.order-type-btn');
+        if (!btn) return;
+        state.pos.orderType = btn.dataset.type;
+        document.querySelectorAll('.order-type-btn').forEach(b => {
+          const act = b.dataset.type === state.pos.orderType;
+          if (b.dataset.type === 'Parcel') {
+            b.className = `order-type-btn py-2 rounded-xl text-xs font-extrabold border-2 transition ${act ? 'bg-purple-600 text-white border-purple-700 shadow-sm' : 'bg-purple-50 text-purple-800 border-purple-300 hover:bg-purple-100'}`;
+          } else {
+            b.className = `order-type-btn py-2 rounded-xl text-xs font-extrabold border-2 transition ${act ? 'bg-cocoa-900 text-white border-cocoa-900 shadow-sm' : 'bg-cocoa-50 text-cocoa-700 border-cocoa-200 hover:bg-cocoa-100'}`;
+          }
+        });
+      });
+
+      document.getElementById('payment-mode-group').addEventListener('click', e => {
+        const btn = e.target.closest('.pay-mode-btn');
+        if (!btn) return;
+        state.pos.paymentMode = btn.dataset.pay;
+        document.querySelectorAll('.pay-mode-btn').forEach(b => {
+          const act = b.dataset.pay === state.pos.paymentMode;
+          if (b.dataset.pay === 'Pending') {
+            b.className = `pay-mode-btn py-2 rounded-xl text-xs font-extrabold border-2 transition ${act ? 'bg-rose-600 text-white border-rose-700 shadow-xs' : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'}`;
+          } else {
+            b.className = `pay-mode-btn py-2.5 rounded-xl text-xs font-extrabold border-2 transition ${act ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs' : 'bg-white text-cocoa-800 border-cocoa-200 hover:bg-cocoa-100'}`;
+          }
+        });
+      });
+
+      document.getElementById('cart-customer').addEventListener('input', e => { state.pos.customer = e.target.value; });
+      document.getElementById('cart-phone').addEventListener('input', e => { state.pos.phone = e.target.value; });
+      document.getElementById('cart-notes').addEventListener('input', e => { state.pos.notes = e.target.value; });
+      document.getElementById('cart-discount').addEventListener('input', e => {
+        state.pos.discount = Math.max(0, Number(e.target.value || 0));
+        renderCart();
+      });
+
+      document.getElementById('place-order-btn').addEventListener('click', placeOrder);
+
+      const closeAddon = () => {
+        document.getElementById('addon-modal').classList.add('hidden');
+        document.getElementById('addon-modal').classList.remove('flex');
+      };
+      document.getElementById('addon-modal-close').addEventListener('click', closeAddon);
+      document.getElementById('addon-cancel-btn').addEventListener('click', closeAddon);
+      document.getElementById('addon-confirm-btn').addEventListener('click', () => {
+        if (!state.pendingAddonItem) return;
+        const addons = [];
+        document.querySelectorAll('.addon-chk:checked').forEach(chk => {
+          addons.push({ id: chk.value, name: chk.dataset.name, price: Number(chk.dataset.price) });
+        });
+        const variant = state.pendingAddonItem.double ? 'Single' : 'Regular';
+        addToCart(state.pendingAddonItem.id, variant, addons);
+        closeAddon();
+      });
+
+      document.getElementById('tracker-date').addEventListener('change', e => {
+        state.tracker.date = e.target.value || todayStr();
+        renderTracker();
+      });
+      document.getElementById('tracker-filter-group').addEventListener('click', e => {
+        const btn = e.target.closest('.tracker-filter-btn');
+        if (!btn) return;
+        state.tracker.statusFilter = btn.dataset.status;
+        renderTracker();
+      });
+      function handlePrepItemClick(e) {
+        const prepBtn = e.target.closest('[data-prep-item]');
+        if (!prepBtn) return false;
+        const [orderId, idxStr] = prepBtn.dataset.prepItem.split('::');
+        const idx = Number(idxStr);
+        const o = state.orders.find(x => x.id === orderId);
+        if (o && o.items[idx]) {
+          o.items[idx].prepped = !o.items[idx].prepped;
+          const allPrepped = o.items.every(it => it.prepped);
+          if (allPrepped && (o.status === 'New' || o.status === 'Preparing')) {
+            o.status = 'Ready';
+            showToast(`${formatToken(o.tokenNum)} ${o.customer} — ALL ITEMS READY!`, 'success');
+          } else if (o.items[idx].prepped && o.status === 'New') {
+            o.status = 'Preparing';
+          }
+          saveState();
+          renderTracker();
+        }
+        return true;
+      }
+
+      document.getElementById('tracker-item-lookup').addEventListener('click', e => {
+        handlePrepItemClick(e);
+      });
+
+      document.getElementById('tracker-grid').addEventListener('click', e => {
+        if (handlePrepItemClick(e)) return;
+        const giveBtn = e.target.closest('[data-give-id]');
+        if (giveBtn) {
+          const o = state.orders.find(x => x.id === giveBtn.dataset.giveId);
+          if (o) {
+            o.status = 'Served';
+            o.items.forEach(it => { it.prepped = true; });
+            saveState();
+            renderTracker();
+            showToast(`${formatToken(o.tokenNum)} ${o.customer} — Order Given ✓`, 'success');
+          }
+          return;
+        }
+        const adv = e.target.closest('[data-advance-id]');
+        if (adv) {
+          const o = state.orders.find(x => x.id === adv.dataset.advanceId);
+          if (o && NEXT_STATUS[o.status]) {
+            o.status = NEXT_STATUS[o.status];
+            saveState();
+            renderTracker();
+            showToast(`Order ${formatToken(o.tokenNum)} → ${o.status}`, 'success');
+          }
+          return;
+        }
+        const payBtn = e.target.closest('[data-toggle-pay]');
+        if (payBtn) {
+          const o = state.orders.find(x => x.id === payBtn.dataset.togglePay);
+          if (o) {
+            o.paid = !o.paid;
+            if (o.paid && o.paymentMode === 'Pending') o.paymentMode = 'UPI';
+            saveState();
+            renderTracker();
+          }
+          return;
+        }
+        const recBtn = e.target.closest('[data-receipt-id]');
+        if (recBtn) {
+          openReceiptModal(recBtn.dataset.receiptId);
+          return;
+        }
+        const canBtn = e.target.closest('[data-cancel-id]');
+        if (canBtn) {
+          const id = canBtn.dataset.cancelId;
+          openConfirm('Cancel Order?', 'Mark this order as Cancelled? It will be excluded from EOD sales.', () => {
+            const o = state.orders.find(x => x.id === id);
+            if (o) { o.status = 'Cancelled'; saveState(); renderTracker(); showToast('Order cancelled', 'info'); }
+          });
+        }
+      });
+
+      document.getElementById('receipt-close-btn').addEventListener('click', () => {
+        document.getElementById('receipt-modal').classList.add('hidden');
+        document.getElementById('receipt-modal').classList.remove('flex');
+      });
+      document.getElementById('receipt-print-btn').addEventListener('click', () => window.print());
+
+      document.getElementById('eod-date').addEventListener('change', e => {
+        state.eod.date = e.target.value || todayStr();
+        renderEOD();
+      });
+      document.getElementById('eod-opening-float').addEventListener('input', () => updateCashReconciliation(state.eod.date));
+      document.getElementById('eod-denominations').addEventListener('input', () => updateCashReconciliation(state.eod.date));
+      document.getElementById('eod-save-register').addEventListener('click', saveEODRegister);
+      document.getElementById('eod-copy-whatsapp').addEventListener('click', copyWhatsAppEOD);
+      document.getElementById('eod-export-csv').addEventListener('click', exportDayCSV);
+
+      document.getElementById('expense-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const desc = document.getElementById('exp-desc').value.trim();
+        const amount = Number(document.getElementById('exp-amount').value);
+        const mode = document.getElementById('exp-mode').value;
+        if (!desc || !amount) return;
+        state.expenses.unshift({ id: 'EXP-' + Date.now(), date: state.eod.date, desc, amount, mode });
+        document.getElementById('exp-desc').value = '';
+        document.getElementById('exp-amount').value = '';
+        saveState();
+        renderEOD();
+        showToast(`Expense logged: ${fmtINR(amount)}`, 'info');
+      });
+
+      document.getElementById('eod-expenses-list').addEventListener('click', e => {
+        const del = e.target.closest('[data-del-exp]');
+        if (!del) return;
+        state.expenses = state.expenses.filter(x => x.id !== del.dataset.delExp);
+        saveState();
+        renderEOD();
+      });
+
+      document.getElementById('demo-data-btn').addEventListener('click', loadSampleHistory);
+      document.getElementById('history-table-body').addEventListener('click', e => {
+        const btn = e.target.closest('[data-open-eod]');
+        if (!btn) return;
+        state.eod.date = btn.dataset.openEod;
+        switchTab('eod');
+      });
+
+      document.getElementById('backup-export-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ menu: state.menu, orders: state.orders, expenses: state.expenses, eodRegisters: state.eodRegisters }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `LaWaffleBistro_Backup_${todayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Full JSON backup downloaded', 'success');
+      });
+
+      document.getElementById('backup-import-input').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed.menu)) state.menu = parsed.menu;
+            if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
+            if (Array.isArray(parsed.expenses)) state.expenses = parsed.expenses;
+            if (parsed.eodRegisters) state.eodRegisters = parsed.eodRegisters;
+            saveState();
+            renderHistory();
+            updateActiveBadge();
+            showToast('Backup restored successfully!', 'success');
+          } catch (err) {
+            showToast('Invalid backup JSON file', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('menu-mgr-search').addEventListener('input', e => {
+        state.menuMgr.search = e.target.value;
+        renderMenuManager();
+      });
+      document.getElementById('menu-mgr-cat').addEventListener('change', e => {
+        state.menuMgr.category = e.target.value;
+        renderMenuManager();
+      });
+      document.getElementById('menu-add-open-btn').addEventListener('click', () => openMenuModal());
+      document.getElementById('menu-reset-btn').addEventListener('click', () => {
+        openConfirm('Reset Menu?', 'Restore all 85 original La Waffle Bistro items and prices?', () => {
+          state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
+          saveState();
+          renderMenuManager();
+          showToast('Menu reset to default', 'info');
+        });
+      });
+
+      document.getElementById('menu-mgr-list').addEventListener('click', e => {
+        const pin = e.target.closest('[data-toggle-pin]');
+        if (pin) {
+          const m = state.menu.find(x => x.id === pin.dataset.togglePin);
+          if (m) { m.pinned = !m.pinned; saveState(); renderMenuManager(); }
+          return;
+        }
+        const stock = e.target.closest('[data-toggle-stock]');
+        if (stock) {
+          const m = state.menu.find(x => x.id === stock.dataset.toggleStock);
+          if (m) { m.available = !m.available; saveState(); renderMenuManager(); }
+          return;
+        }
+        const edit = e.target.closest('[data-edit-menu]');
+        if (edit) { openMenuModal(edit.dataset.editMenu); return; }
+        const del = e.target.closest('[data-del-menu]');
+        if (del) {
+          const id = del.dataset.delMenu;
+          openConfirm('Delete Item?', 'Remove this item from the menu?', () => {
+            state.menu = state.menu.filter(x => x.id !== id);
+            saveState();
+            renderMenuManager();
+            showToast('Item removed', 'info');
+          });
+        }
+      });
+
+      const closeMenuModal = () => {
+        document.getElementById('menu-modal').classList.add('hidden');
+        document.getElementById('menu-modal').classList.remove('flex');
+      };
+      document.getElementById('menu-modal-close').addEventListener('click', closeMenuModal);
+      document.getElementById('menu-modal-cancel').addEventListener('click', closeMenuModal);
+      document.getElementById('menu-item-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('menu-edit-id').value;
+        const name = document.getElementById('menu-edit-name').value.trim();
+        const category = document.getElementById('menu-edit-cat').value.trim();
+        const single = Number(document.getElementById('menu-edit-single').value);
+        const dblRaw = document.getElementById('menu-edit-double').value;
+        const dbl = dblRaw ? Number(dblRaw) : null;
+
+        if (id) {
+          const m = state.menu.find(x => x.id === id);
+          if (m) { m.name = name; m.category = category; m.single = single; m.double = dbl; }
+          showToast('Menu item updated', 'success');
+        } else {
+          state.menu.unshift({ id: 'CUSTOM-' + Date.now(), name, category, single, double: dbl, available: true });
+          showToast('New menu item added', 'success');
+        }
+        saveState();
+        closeMenuModal();
+        renderMenuManager();
+      });
+
+      // Cloud Sync Modal events
+      const syncModal = document.getElementById('sync-modal');
+      const closeSync = () => {
+        syncModal.classList.add('hidden');
+        syncModal.classList.remove('flex');
+      };
+      document.getElementById('open-sync-btn').addEventListener('click', () => {
+        document.getElementById('sync-url-input').value = cloudSyncUrl;
+        document.getElementById('sync-modal-msg').textContent = cloudSyncUrl
+          ? 'Connected to: ' + cloudSyncUrl
+          : 'Currently saving locally in this browser only.';
+        syncModal.classList.remove('hidden');
+        syncModal.classList.add('flex');
+      });
+      document.getElementById('sync-modal-close').addEventListener('click', closeSync);
+      document.getElementById('copy-apps-script-btn').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE)
+            .then(() => showToast('Apps Script code copied!', 'success'))
+            .catch(() => fallbackCopy(APPS_SCRIPT_TEMPLATE));
+        } else {
+          fallbackCopy(APPS_SCRIPT_TEMPLATE);
+        }
+      });
+
+      document.getElementById('sync-save-btn').addEventListener('click', () => {
+        const val = document.getElementById('sync-url-input').value.trim();
+        if (!val.startsWith('https://')) {
+          showToast('Please enter a valid https:// Apps Script URL', 'error');
+          return;
+        }
+        cloudSyncUrl = val;
+        try { localStorage.setItem(SYNC_URL_KEY, val); } catch (e) {}
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = setInterval(() => pullFromCloud(true), 8000);
+        pushToCloud();
+        closeSync();
+        showToast('Google Sheet Sync connected!', 'success');
+      });
+      document.getElementById('sync-pull-btn').addEventListener('click', () => pullFromCloud(false));
+      document.getElementById('sync-disconnect-btn').addEventListener('click', () => {
+        cloudSyncUrl = '';
+        if (syncTimer) clearInterval(syncTimer);
+        try { localStorage.removeItem(SYNC_URL_KEY); } catch (e) {}
+        updateSyncBadge('Local Only', false);
+        closeSync();
+        showToast('Switched to Local Only mode', 'info');
+      });
+    }
+
+    // ==================== INIT ====================
+    loadState();
+    setupEvents();
+    renderPOS();
+    updateActiveBadge();
+  </script>
+</body>
+</html>
